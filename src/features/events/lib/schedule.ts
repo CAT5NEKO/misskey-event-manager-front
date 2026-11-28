@@ -1,0 +1,94 @@
+import type { BadgeTone } from '@design-system/index';
+import type { AvailabilityMark, Event } from '@shared/types';
+
+export const MARK_ORDER: AvailabilityMark[] = ['', 'o', 't', 'x'];
+
+const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+
+export function nextMark(mark: AvailabilityMark): AvailabilityMark {
+  const i = MARK_ORDER.indexOf(mark);
+  return MARK_ORDER[(i + 1) % MARK_ORDER.length];
+}
+
+export function markSymbol(mark: AvailabilityMark): string {
+  if (mark === 'o') return '〇';
+  if (mark === 't') return '△';
+  if (mark === 'x') return '×';
+  return '';
+}
+
+export function markTextClass(mark: AvailabilityMark): string {
+  if (mark === 'o') return 'text-ds-success-text';
+  if (mark === 't') return 'text-ds-warning-text';
+  if (mark === 'x') return 'text-ds-danger-text';
+  return 'text-ds-text-muted';
+}
+
+export function toISODate(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export function todayISODate(): string {
+  return toISODate(new Date());
+}
+
+function parseDate(dateStr: string): Date | null {
+  const d = new Date(`${dateStr}T00:00:00`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+export function formatCandidateDate(dateStr: string): string {
+  const d = parseDate(dateStr);
+  if (!d) return dateStr;
+  return `${d.getMonth() + 1}/${d.getDate()}(${WEEKDAYS[d.getDay()]})`;
+}
+
+export function formatCandidateDateLong(dateStr: string): string {
+  const d = parseDate(dateStr);
+  if (!d) return dateStr;
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日(${WEEKDAYS[d.getDay()]})`;
+}
+
+export function formatDateOnly(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日(${WEEKDAYS[d.getDay()]})`;
+}
+
+export function generateCandidateDates(start: string, end: string): string[] {
+  const startD = parseDate(start);
+  const endD = parseDate(end);
+  if (!startD || !endD) return [];
+  const out: string[] = [];
+  const cursor = new Date(startD);
+  while (cursor.getTime() <= endD.getTime()) {
+    out.push(toISODate(cursor));
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return out;
+}
+
+export function effectiveExpiry(event: Event): string | null {
+  if (event.schedule_mode === 'ambiguous') {
+    if (event.finalized_at) return event.event_date;
+    return null;
+  }
+  return event.deadline ?? event.event_date;
+}
+
+export function isEventExpired(event: Event): boolean {
+  if (event.status !== 'active') return true;
+  const expiry = effectiveExpiry(event);
+  return Boolean(expiry && new Date(expiry) < new Date());
+}
+
+export function getEventStatus(event: Event): { label: string; tone: BadgeTone } {
+  if (event.status === 'cancelled') return { label: '中止', tone: 'danger' };
+  if (event.status === 'completed') return { label: '終了', tone: 'neutral' };
+  if (isEventExpired(event)) return { label: '期限切れ', tone: 'warning' };
+  if (event.schedule_mode === 'ambiguous' && event.finalized_at) {
+    return { label: '開催予定', tone: 'info' };
+  }
+  return { label: '募集中', tone: 'neutral' };
+}
