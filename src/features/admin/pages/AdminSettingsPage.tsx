@@ -25,6 +25,10 @@ export function AdminSettingsPage() {
         if (!active) return;
         const parsed: Record<string, unknown> = {};
         for (const [key, val] of Object.entries(data)) {
+          if (key === 'app.name') {
+            parsed[key] = typeof val === 'string' ? val : String(val ?? '');
+            continue;
+          }
           try {
             parsed[key] = typeof val === 'string' ? JSON.parse(val) : val;
           } catch {
@@ -48,7 +52,9 @@ export function AdminSettingsPage() {
     try {
       const payload: Record<string, unknown> = {};
       for (const [key, val] of Object.entries(settings)) {
-        if (key === 'notification.default_timing') {
+        if (key === 'app.name') {
+          payload[key] = typeof val === 'string' ? val : String(val ?? '');
+        } else if (key === 'notification.default_timing') {
           payload[key] =
             typeof val === 'string'
               ? val

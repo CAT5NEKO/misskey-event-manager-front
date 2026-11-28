@@ -30,6 +30,13 @@ const timingPresets = [
   { label: '3日前', value: 4320 },
 ];
 
+function toLocalDateTimeInput(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export function CreateEditEventPage() {
   const { id } = useParams<{ id: string }>();
   const isEdit = Boolean(id);
@@ -65,8 +72,8 @@ export function CreateEditEventPage() {
           setDescription(e.description || '');
           setLocation(e.location || '');
           setNotes(e.notes || '');
-          setEventDate(e.event_date ? e.event_date.slice(0, 16) : '');
-          setDeadline(e.deadline ? e.deadline.slice(0, 16) : '');
+          setEventDate(e.event_date ? toLocalDateTimeInput(e.event_date) : '');
+          setDeadline(e.deadline ? toLocalDateTimeInput(e.deadline) : '');
           setNotifTiming(e.notification_timing ?? []);
           setStatus(e.status);
           setLinkOnly(e.link_only ?? false);
