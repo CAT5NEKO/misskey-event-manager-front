@@ -83,17 +83,26 @@ export function computeBestDates(
   return set;
 }
 
-export function generateCandidateDates(start: string, end: string): string[] {
+export function generateCandidateDates(start: string, end: string, maxDays = 7): string[] {
   const startD = parseDate(start);
   const endD = parseDate(end);
   if (!startD || !endD) return [];
   const out: string[] = [];
   const cursor = new Date(startD);
-  while (cursor.getTime() <= endD.getTime()) {
+  while (cursor.getTime() <= endD.getTime() && out.length < maxDays) {
     out.push(toISODate(cursor));
     cursor.setDate(cursor.getDate() + 1);
   }
   return out;
+}
+
+export function countDaysInclusive(start: string, end: string): number {
+  const startD = parseDate(start);
+  const endD = parseDate(end);
+  if (!startD || !endD) return 0;
+  const diff = Math.round((endD.getTime() - startD.getTime()) / 86400000);
+  if (diff < 0) return 0;
+  return diff + 1;
 }
 
 export function effectiveExpiry(event: Event): string | null {

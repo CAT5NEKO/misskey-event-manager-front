@@ -25,6 +25,7 @@ import {
   Textarea,
 } from '@design-system/index';
 import {
+  countDaysInclusive,
   formatCandidateDateLong,
   generateCandidateDates,
   markSymbol,
@@ -84,6 +85,11 @@ export function CreateEditEventPage() {
     if (scheduleMode !== 'ambiguous') return [];
     return generateCandidateDates(startDate, endDate);
   }, [scheduleMode, startDate, endDate]);
+
+  const candidateDayCount = useMemo(
+    () => (scheduleMode === 'ambiguous' ? countDaysInclusive(startDate, endDate) : 0),
+    [scheduleMode, startDate, endDate],
+  );
 
   useEffect(() => {
     if (scheduleMode !== 'ambiguous') return;
@@ -150,8 +156,7 @@ export function CreateEditEventPage() {
       if (!startDate) errors.push('候補日の開始日を入力してください');
       if (!endDate) errors.push('候補日の終了日を入力してください');
       if (startDate && endDate) {
-        const days = candidateDates.length;
-        if (days < 1 || days > 7) {
+        if (candidateDayCount < 1 || candidateDayCount > 7) {
           errors.push('候補日は開始日から終了日まで最大7日で指定してください');
         }
         if (!isEdit && startDate < tomorrowISODate()) {
@@ -177,7 +182,7 @@ export function CreateEditEventPage() {
       }
     }
     return { errors, valid: errors.length === 0 };
-  }, [isEdit, title, eventDate, deadline, scheduleMode, startDate, endDate, candidateDates.length]);
+  }, [isEdit, title, eventDate, deadline, scheduleMode, startDate, endDate, candidateDayCount]);
 
   const markTouched = (field: string) => {
     setTouchedFields((prev) => ({ ...prev, [field]: true }));
