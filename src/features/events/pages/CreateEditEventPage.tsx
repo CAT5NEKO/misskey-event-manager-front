@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '@shared/api/client';
 import type {
@@ -208,6 +208,15 @@ export function CreateEditEventPage() {
     });
   };
 
+  const openNativePicker = (e: MouseEvent<HTMLInputElement>) => {
+    const el = e.currentTarget as HTMLInputElement & { showPicker?: () => void };
+    if (typeof el.showPicker === 'function') {
+      try {
+        el.showPicker();
+      } catch {}
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
@@ -370,6 +379,7 @@ export function CreateEditEventPage() {
                         type="date"
                         value={startDate}
                         min={tomorrowISODate()}
+                        onClick={openNativePicker}
                         onChange={(e) => setStartDate(e.target.value)}
                         onBlur={() => markTouched('候補日')}
                       />
@@ -379,6 +389,7 @@ export function CreateEditEventPage() {
                         type="date"
                         value={endDate}
                         min={startDate || tomorrowISODate()}
+                        onClick={openNativePicker}
                         onChange={(e) => setEndDate(e.target.value)}
                         onBlur={() => markTouched('候補日')}
                       />
