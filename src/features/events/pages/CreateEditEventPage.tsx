@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '@shared/api/client';
-import type { CreateEventInput, UpdateEventInput, Event, EventLimitInfo } from '@shared/types';
+import type {
+  AvailabilityMark,
+  CreateEventInput,
+  Event,
+  EventLimitInfo,
+  ScheduleMode,
+  UpdateEventInput,
+} from '@shared/types';
 import {
   Button,
   Chip,
@@ -17,6 +24,14 @@ import {
   Tabs,
   Textarea,
 } from '@design-system/index';
+import {
+  formatCandidateDateLong,
+  generateCandidateDates,
+  markSymbol,
+  markTextClass,
+  nextMark,
+  todayISODate,
+} from '../lib/schedule';
 
 const statusTabs = [
   { value: 'active', label: '募集中' },
@@ -53,6 +68,10 @@ export function CreateEditEventPage() {
   const [timingUnit, setTimingUnit] = useState('60');
   const [status, setStatus] = useState('active');
   const [linkOnly, setLinkOnly] = useState(false);
+  const [scheduleMode, setScheduleMode] = useState<ScheduleMode>('normal');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [marks, setMarks] = useState<AvailabilityMark[]>([]);
   const [loading, setLoading] = useState(false);
   const [fetchingEvent, setFetchingEvent] = useState(isEdit);
   const [error, setError] = useState('');
@@ -60,6 +79,22 @@ export function CreateEditEventPage() {
   const [submitted, setSubmitted] = useState(false);
   const [limitInfo, setLimitInfo] = useState<EventLimitInfo | null>(null);
   const mountedRef = useRef(true);
+
+  const candidateDates = useMemo(() => {
+    if (scheduleMode !== 'ambiguous') return [];
+    return generateCandidateDates(startDate, endDate);
+  }, [scheduleMode, startDate, endDate]);
+
+  useEffect(() => {
+    if (scheduleMode !== 'ambiguous') return;
+    setMarks((prev) => {
+      const next = Array(candidateDates.length).fill('') as AvailabilityMark[];
+      for (let i = 0; i < Math.min(prev.length, next.length); i++) {
+        next[i] = prev[i];
+      }
+      return next;
+    });
+  }, [candidateDates.length, scheduleMode]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -77,6 +112,13 @@ export function CreateEditEventPage() {
           setNotifTiming(e.notification_timing ?? []);
           setStatus(e.status);
           setLinkOnly(e.link_only ?? false);
+          setScheduleMode(e.schedule_mode ?? 'normal');
+          if (e.candidate_dates.length > 0) {
+            setStartDate(e.candidate_dates[0]);
+            setEndDate(e.candidate_dates[e.candidate_dates.length - 1]);
+          }
+          const own = e.availability?.find((a) => a.user_id === e.creator_id);
+          setMarks(own?.marks ?? []);
         })
         .catch(() => {
           if (mountedRef.current) navigate('/');
@@ -103,17 +145,38 @@ export function CreateEditEventPage() {
     const now = new Date();
     const evDate = eventDate ? new Date(eventDate) : null;
     const dlDate = deadline ? new Date(deadline) : null;
-    if (!isEdit && evDate && evDate < now) {
-      errors.push('予定日は現在より未来の日時を指定してください');
-    }
-    if (!isEdit && dlDate && dlDate < now) {
-      errors.push('回答期限は現在より未来の日時を指定してください');
-    }
-    if (evDate && dlDate && dlDate > evDate) {
-      errors.push('回答期限は予定日より前に設定してください');
+    if (scheduleMode === 'ambiguous') {
+      if (!startDate) errors.push('候補日の開始日を入力してください');
+      if (!endDate) errors.push('候補日の終了日を入力してください');
+      if (startDate && endDate) {
+        const days = candidateDates.length;
+        if (days < 1 || days > 7) {
+          errors.push('候補日は開始日から終了日まで最大7日で指定してください');
+        }
+        if (!isEdit && startDate <= todayISODate()) {
+          errors.push('候補日は現在より未来の日付を指定してください');
+        }
+      }
+      if (!dlDate) errors.push('曖昧日程モードでは回答期限を指定してください');
+      if (!isEdit && dlDate && dlDate < now) {
+        errors.push('回答期限は現在より未来の日時を指定してください');
+      }
+      if (dlDate && startDate && dlDate >= new Date(`${startDate}T00:00:00`)) {
+        errors.push('回答期限は開始日より前に設定してください');
+      }
+    } else {
+      if (!isEdit && evDate && evDate < now) {
+        errors.push('予定日は現在より未来の日時を指定してください');
+      }
+      if (!isEdit && dlDate && dlDate < now) {
+        errors.push('回答期限は現在より未来の日時を指定してください');
+      }
+      if (evDate && dlDate && dlDate > evDate) {
+        errors.push('回答期限は予定日より前に設定してください');
+      }
     }
     return { errors, valid: errors.length === 0 };
-  }, [isEdit, title, eventDate, deadline]);
+  }, [isEdit, title, eventDate, deadline, scheduleMode, startDate, endDate, candidateDates.length]);
 
   const markTouched = (field: string) => {
     setTouchedFields((prev) => ({ ...prev, [field]: true }));
@@ -134,6 +197,14 @@ export function CreateEditEventPage() {
       setNotifTiming([...notifTiming, value]);
       setCustomTiming('');
     }
+  };
+
+  const toggleMark = (index: number) => {
+    setMarks((prev) => {
+      const next = [...prev];
+      next[index] = nextMark(next[index] ?? '');
+      return next;
+    });
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -162,12 +233,14 @@ export function CreateEditEventPage() {
           description: description || null,
           location: location || null,
           notes: notes || null,
-          event_date: eventDate ? new Date(eventDate).toISOString() : null,
           deadline: deadline ? new Date(deadline).toISOString() : null,
           notification_timing: timing,
           status,
           link_only: linkOnly,
         };
+        if (scheduleMode !== 'ambiguous') {
+          payload.event_date = eventDate ? new Date(eventDate).toISOString() : null;
+        }
         await api(`/events/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
       } else {
         const payload: CreateEventInput = {
@@ -175,11 +248,17 @@ export function CreateEditEventPage() {
           description: description || undefined,
           location: location || undefined,
           notes: notes || undefined,
-          event_date: eventDate ? new Date(eventDate).toISOString() : undefined,
           deadline: deadline ? new Date(deadline).toISOString() : undefined,
           ...(timing.length > 0 ? { notification_timing: timing } : {}),
           link_only: linkOnly,
+          schedule_mode: scheduleMode,
         };
+        if (scheduleMode === 'ambiguous') {
+          payload.candidate_dates = candidateDates;
+          payload.marks = marks;
+        } else {
+          payload.event_date = eventDate ? new Date(eventDate).toISOString() : undefined;
+        }
         await api('/events', { method: 'POST', body: JSON.stringify(payload) });
       }
       navigate(isEdit ? `/events/${id}` : '/');
@@ -254,24 +333,107 @@ export function CreateEditEventPage() {
             </Field>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="予定日" error={fieldError('予定日')}>
-              <Input
-                type="datetime-local"
-                value={eventDate}
-                onChange={(e) => setEventDate(e.target.value)}
-                onBlur={() => markTouched('予定日')}
-              />
-            </Field>
-            <Field label="回答期限" error={fieldError('回答期限')}>
-              <Input
-                type="datetime-local"
-                value={deadline}
-                onChange={(e) => setDeadline(e.target.value)}
-                onBlur={() => markTouched('回答期限')}
-              />
-            </Field>
+          <div className="border-t-[0.5px] border-ds-border pt-3">
+            <Switch
+              checked={scheduleMode === 'ambiguous'}
+              onChange={(checked) => setScheduleMode(checked ? 'ambiguous' : 'normal')}
+              disabled={isEdit}
+              label="曖昧日程モード"
+              description="複数の候補日から出欠を集めて最適な日程を決めます。作成後は変更できません。"
+            />
           </div>
+
+          {scheduleMode === 'ambiguous' ? (
+            <>
+              {isEdit ? (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <Field label="候補日">
+                    <div className="text-sm text-ds-text">
+                      {candidateDates.map(formatCandidateDateLong).join('、')}
+                    </div>
+                  </Field>
+                  <Field label="回答期限" error={fieldError('回答期限')}>
+                    <Input
+                      type="datetime-local"
+                      value={deadline}
+                      onChange={(e) => setDeadline(e.target.value)}
+                      onBlur={() => markTouched('回答期限')}
+                    />
+                  </Field>
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <Field label="候補日（開始）" required error={fieldError('候補日')}>
+                      <Input
+                        type="date"
+                        value={startDate}
+                        min={todayISODate()}
+                        onChange={(e) => setStartDate(e.target.value)}
+                        onBlur={() => markTouched('候補日')}
+                      />
+                    </Field>
+                    <Field label="候補日（終了）" required error={fieldError('候補日')}>
+                      <Input
+                        type="date"
+                        value={endDate}
+                        min={startDate || todayISODate()}
+                        onChange={(e) => setEndDate(e.target.value)}
+                        onBlur={() => markTouched('候補日')}
+                      />
+                    </Field>
+                  </div>
+                  <Field label="回答期限" required error={fieldError('回答期限')}>
+                    <Input
+                      type="datetime-local"
+                      value={deadline}
+                      onChange={(e) => setDeadline(e.target.value)}
+                      onBlur={() => markTouched('回答期限')}
+                    />
+                  </Field>
+                  <Field label="自分の回答（タップで切り替え）">
+                    <div className="space-y-1.5">
+                      {candidateDates.map((d, i) => (
+                        <div key={d} className="flex items-center gap-3">
+                          <span className="w-40 shrink-0 text-sm text-ds-text">
+                            {formatCandidateDateLong(d)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => toggleMark(i)}
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-ds-md border-[0.5px] border-ds-border bg-ds-surface text-base font-bold transition-colors hover:bg-ds-surface-hover"
+                          >
+                            <span className={markTextClass(marks[i] ?? '')}>
+                              {markSymbol(marks[i] ?? '') || '・'}
+                            </span>
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </Field>
+                </>
+              )}
+            </>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="予定日" error={fieldError('予定日')}>
+                <Input
+                  type="datetime-local"
+                  value={eventDate}
+                  onChange={(e) => setEventDate(e.target.value)}
+                  onBlur={() => markTouched('予定日')}
+                />
+              </Field>
+              <Field label="回答期限" error={fieldError('回答期限')}>
+                <Input
+                  type="datetime-local"
+                  value={deadline}
+                  onChange={(e) => setDeadline(e.target.value)}
+                  onBlur={() => markTouched('回答期限')}
+                />
+              </Field>
+            </div>
+          )}
 
           <Field label="通知タイミング（期限前）">
             <div className="space-y-3">
