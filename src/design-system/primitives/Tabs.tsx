@@ -42,7 +42,7 @@ export function Tabs<T extends string>({
             disabled={disabled}
             onClick={() => onChange(item.value)}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-ds-full px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus disabled:cursor-not-allowed disabled:opacity-50',
+              'inline-flex h-8 items-center justify-center gap-1.5 rounded-ds-full px-3 text-sm font-medium leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus disabled:cursor-not-allowed disabled:opacity-50',
               value === item.value
                 ? 'bg-ds-surface text-ds-accent'
                 : 'text-ds-text-muted hover:text-ds-text',
