@@ -30,7 +30,7 @@ import {
   markSymbol,
   markTextClass,
   nextMark,
-  todayISODate,
+  tomorrowISODate,
 } from '../lib/schedule';
 
 const statusTabs = [
@@ -154,7 +154,7 @@ export function CreateEditEventPage() {
         if (days < 1 || days > 7) {
           errors.push('候補日は開始日から終了日まで最大7日で指定してください');
         }
-        if (!isEdit && startDate <= todayISODate()) {
+        if (!isEdit && startDate < tomorrowISODate()) {
           errors.push('候補日は現在より未来の日付を指定してください');
         }
       }
@@ -369,7 +369,7 @@ export function CreateEditEventPage() {
                       <Input
                         type="date"
                         value={startDate}
-                        min={todayISODate()}
+                        min={tomorrowISODate()}
                         onChange={(e) => setStartDate(e.target.value)}
                         onBlur={() => markTouched('候補日')}
                       />
@@ -378,7 +378,7 @@ export function CreateEditEventPage() {
                       <Input
                         type="date"
                         value={endDate}
-                        min={startDate || todayISODate()}
+                        min={startDate || tomorrowISODate()}
                         onChange={(e) => setEndDate(e.target.value)}
                         onBlur={() => markTouched('候補日')}
                       />
