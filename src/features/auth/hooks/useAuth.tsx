@@ -94,11 +94,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const handleCallback = useCallback(async (session: string, csrfToken: string) => {
-    clearAllSessions();
     const res = await api<CallbackResponse>('/auth/callback', {
       method: 'POST',
       body: JSON.stringify({ session, csrf_token: csrfToken }),
     });
+    clearAllSessions();
     addSession({
       userId: res.user.id,
       jwt: res.jwt,
@@ -129,30 +129,60 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAdmin: res.user.is_admin,
       avatarUrl: res.user.avatar_url,
     });
-    const newIndex = getSessions().length - 1;
-    setActiveIndex(newIndex);
+    const newIndex = getSessions().findIndex((s) => s.userId === res.user.id);
+    if (newIndex >= 0) {
+      switchSession(newIndex);
+      setActiveIndex(newIndex);
+    }
     setUser(res.user);
     return res.user;
   }, []);
 
   const switchAccount = async (index: number) => {
+    const targetUserId = getSessions()[index]?.userId;
     switchSession(index);
     setActiveIndex(index);
     try {
       const u = await api<User>('/auth/me');
       setUser(u);
     } catch {
-      removeSession(index);
-      setUser(null);
-      setActiveIndex(0);
+      const currentIndex =
+        targetUserId !== undefined ? getSessions().findIndex((s) => s.userId === targetUserId) : -1;
+      if (currentIndex >= 0) {
+        removeSession(currentIndex);
+      }
+
+      const remaining = getSessions();
+      if (remaining.length === 0) {
+        setUser(null);
+        setActiveIndex(0);
+        return;
+      }
+
+      const stored = parseInt(localStorage.getItem('miSchedule_active') || '0', 10);
+      const next = Number.isNaN(stored) ? 0 : Math.min(Math.max(stored, 0), remaining.length - 1);
+      switchSession(next);
+      setActiveIndex(next);
+      await fetchUser();
     }
   };
 
   const removeAccountHandler = (index: number) => {
     removeSession(index);
-    const newIdx = Math.max(0, index - 1);
-    switchSession(newIdx);
-    setActiveIndex(newIdx);
+    const remaining = getSessions();
+    if (remaining.length === 0) {
+      setUser(null);
+      setActiveIndex(0);
+      return;
+    }
+
+    let next = activeIndex;
+    if (next < 0 || next >= remaining.length) {
+      const stored = parseInt(localStorage.getItem('miSchedule_active') || '0', 10);
+      next = Number.isNaN(stored) ? 0 : Math.min(Math.max(stored, 0), remaining.length - 1);
+    }
+    switchSession(next);
+    setActiveIndex(next);
     fetchUser();
   };
 

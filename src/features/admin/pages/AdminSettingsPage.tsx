@@ -3,6 +3,7 @@ import { api } from '@shared/api/client';
 import {
   Button,
   Field,
+  Info,
   Input,
   PageHeader,
   Panel,
@@ -14,6 +15,7 @@ import {
 export function AdminSettingsPage() {
   const [settings, setSettings] = useState<Record<string, unknown>>({});
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const alert = useAlert();
 
@@ -37,7 +39,9 @@ export function AdminSettingsPage() {
         }
         setSettings(parsed);
       })
-      .catch(() => {})
+      .catch(() => {
+        if (active) setLoadFailed(true);
+      })
       .finally(() => {
         if (active) setLoading(false);
       });
@@ -48,6 +52,7 @@ export function AdminSettingsPage() {
   }, []);
 
   const handleSave = async () => {
+    if (loadFailed) return;
     setSaving(true);
     try {
       const payload: Record<string, unknown> = {};
@@ -110,6 +115,14 @@ export function AdminSettingsPage() {
     <div>
       <PageHeader title="システム設定" />
 
+      {loadFailed && (
+        <div className="mb-4">
+          <Info tone="danger">
+            設定の読み込みに失敗しました。ページを再読み込みしてから保存してください。
+          </Info>
+        </div>
+      )}
+
       <Panel className="p-5 sm:p-6">
         <div className="space-y-6">
           <Field label="アプリ名">
@@ -149,7 +162,7 @@ export function AdminSettingsPage() {
           </div>
 
           <div className="pt-2">
-            <Button variant="primary" disabled={saving} onClick={handleSave}>
+            <Button variant="primary" disabled={saving || loadFailed} onClick={handleSave}>
               {saving ? '保存中...' : '設定を保存'}
             </Button>
           </div>
