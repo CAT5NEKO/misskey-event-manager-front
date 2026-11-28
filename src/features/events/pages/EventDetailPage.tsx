@@ -2,15 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   IconArrowLeft,
+  IconBan,
+  IconCalendarEvent,
   IconCheck,
   IconEdit,
   IconShare,
   IconTrash,
-  IconBan,
 } from '@tabler/icons-react';
 import { api } from '@shared/api/client';
 import { useAuth } from '@features/auth/hooks/useAuth';
-import type { Event } from '@shared/types';
+import type { AvailabilityMark, Event } from '@shared/types';
 import {
   Avatar,
   Badge,
@@ -19,20 +20,19 @@ import {
   ButtonLink,
   Input,
   PageContainer,
-  PageHeader,
   Panel,
   Spinner,
   useConfirm,
 } from '@design-system/index';
-
-function getEventStatus(event: Event): { label: string; tone: BadgeTone } {
-  if (event.status === 'cancelled') return { label: '中止', tone: 'danger' };
-  if (event.status === 'completed') return { label: '終了', tone: 'neutral' };
-  if (event.deadline && new Date(event.deadline) < new Date()) {
-    return { label: '期限切れ', tone: 'warning' };
-  }
-  return { label: '募集中', tone: 'neutral' };
-}
+import { ScheduleAvailabilityTable } from '../components/ScheduleAvailabilityTable';
+import { FinalizeDialog } from '../components/FinalizeDialog';
+import {
+  formatCandidateDateLong,
+  formatDateOnly,
+  getEventStatus,
+  isEventExpired,
+  nextMark,
+} from '../lib/schedule';
 
 function getParticipantStatus(status: string): { label: string; tone: BadgeTone } {
   if (status === 'attending') return { label: '参加', tone: 'success' };
@@ -71,7 +71,11 @@ export function EventDetailPage() {
   const [comment, setComment] = useState('');
   const [savingComment, setSavingComment] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [ownMarks, setOwnMarks] = useState<AvailabilityMark[]>([]);
+  const [finalizeOpen, setFinalizeOpen] = useState(false);
+  const [finalizing, setFinalizing] = useState(false);
   const mountedRef = useRef(true);
+  const savingMarksRef = useRef(false);
 
   const fetchEvent = async () => {
     try {
@@ -82,6 +86,15 @@ export function EventDetailPage() {
       const my = e.participants?.find((p) => p.user_id === user?.id);
       setComment(my?.comment || '');
       setShowComment(false);
+      const base = Array(e.candidate_dates.length).fill('') as AvailabilityMark[];
+      e.availability?.forEach((a) => {
+        if (a.user_id === user?.id) {
+          a.marks.forEach((m, i) => {
+            base[i] = m;
+          });
+        }
+      });
+      setOwnMarks(base);
     } catch {
       if (mountedRef.current) navigate('/');
     } finally {
@@ -119,6 +132,28 @@ export function EventDetailPage() {
     }
   };
 
+  const handleJoinSurvey = async () => {
+    if (!id) return;
+    setJoining(true);
+    try {
+      await api(`/events/${id}/join`, { method: 'POST', body: JSON.stringify({}) });
+      await fetchEvent();
+    } finally {
+      if (mountedRef.current) setJoining(false);
+    }
+  };
+
+  const handleLeave = async () => {
+    if (!id) return;
+    setJoining(true);
+    try {
+      await api(`/events/${id}/join`, { method: 'DELETE' });
+      await fetchEvent();
+    } finally {
+      if (mountedRef.current) setJoining(false);
+    }
+  };
+
   const handleSaveComment = async () => {
     if (!id || !event?.current_user_status) return;
     setSavingComment(true);
@@ -148,14 +183,41 @@ export function EventDetailPage() {
     }
   };
 
-  const handleLeave = async () => {
-    if (!id) return;
-    setJoining(true);
+  const handleToggleOwnMark = async (index: number) => {
+    if (!id || savingMarksRef.current) return;
+    savingMarksRef.current = true;
+    const updated = [...ownMarks];
+    updated[index] = nextMark(updated[index] ?? '');
+    setOwnMarks(updated);
     try {
-      await api(`/events/${id}/join`, { method: 'DELETE' });
-      await fetchEvent();
+      await api(`/events/${id}/availability`, {
+        method: 'PUT',
+        body: JSON.stringify({ marks: updated }),
+      });
+    } catch {
+      setOwnMarks(ownMarks);
     } finally {
-      if (mountedRef.current) setJoining(false);
+      savingMarksRef.current = false;
+    }
+  };
+
+  const handleFinalize = async (date: string) => {
+    if (!id) return;
+    const ok = await confirm({
+      title: '日程を確定',
+      message: `${formatCandidateDateLong(date)} で確定しますか？この操作は取り消せません。`,
+      confirmLabel: '確定する',
+    });
+    if (!ok) return;
+    setFinalizing(true);
+    try {
+      await api(`/events/${id}/finalize`, { method: 'POST', body: JSON.stringify({ date }) });
+      setFinalizeOpen(false);
+      await fetchEvent();
+    } catch {
+      if (mountedRef.current) setFinalizeOpen(false);
+    } finally {
+      if (mountedRef.current) setFinalizing(false);
     }
   };
 
@@ -197,9 +259,14 @@ export function EventDetailPage() {
 
   const isCreator = user?.id === event.creator_id;
   const isAdmin = Boolean(user?.is_admin);
-  const isExpired =
-    event.status !== 'active' || Boolean(event.deadline && new Date(event.deadline) < new Date());
+  const isSurvey = event.schedule_mode === 'ambiguous' && !event.finalized_at;
+  const isFinalizedAmbiguous = event.schedule_mode === 'ambiguous' && Boolean(event.finalized_at);
+  const isExpired = isEventExpired(event);
   const statusInfo = getEventStatus(event);
+  const myParticipant = event.participants?.find((p) => p.user_id === user?.id);
+  const hasJoined = Boolean(myParticipant);
+  const surveyClosed = Boolean(event.deadline && new Date(event.deadline) < new Date());
+  const canEditMarks = isSurvey && (isCreator || (hasJoined && !surveyClosed));
 
   const attendingCount = event.participants?.filter((p) => p.status === 'attending').length || 0;
   const pendingCount = event.participants?.filter((p) => p.status === 'pending').length || 0;
@@ -262,10 +329,24 @@ export function EventDetailPage() {
               <dd className="mt-0.5 text-sm text-ds-text">{event.location}</dd>
             </div>
           )}
-          {event.event_date && (
+          {isSurvey && event.candidate_dates.length > 0 && (
             <div>
-              <dt className="text-xs font-medium text-ds-text-muted">予定日</dt>
-              <dd className="mt-0.5 text-sm text-ds-text">{formatDate(event.event_date)}</dd>
+              <dt className="text-xs font-medium text-ds-text-muted">候補日</dt>
+              <dd className="mt-0.5 text-sm text-ds-text">
+                {event.candidate_dates.map(formatCandidateDateLong).join('、')}
+              </dd>
+            </div>
+          )}
+          {!isSurvey && event.event_date && (
+            <div>
+              <dt className="text-xs font-medium text-ds-text-muted">
+                {isFinalizedAmbiguous ? '開催日' : '予定日'}
+              </dt>
+              <dd className="mt-0.5 text-sm text-ds-text">
+                {isFinalizedAmbiguous
+                  ? formatDateOnly(event.event_date)
+                  : formatDate(event.event_date)}
+              </dd>
             </div>
           )}
           {event.deadline && (
@@ -303,135 +384,196 @@ export function EventDetailPage() {
             </div>
           )}
         </dl>
+      </Panel>
 
-        {event.status === 'active' && !isExpired && (
-          <div className="mt-6 border-t-[0.5px] border-ds-border pt-5">
-            {!isCreator && (
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                <div className="grid w-full grid-cols-3 gap-1 rounded-ds-md border-[0.5px] border-ds-border bg-ds-surface-hover p-1">
-                  {(
-                    [
-                      { value: 'attending', label: '参加' },
-                      { value: 'pending', label: '検討中' },
-                      { value: 'declined', label: '不参加' },
-                    ] as const
-                  ).map((opt) => {
-                    const active = event.current_user_status === opt.value;
+      {isSurvey ? (
+        <Panel className="mt-6 p-5 sm:p-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <h2 className="text-base font-bold text-ds-text">出欠表</h2>
+            {isCreator && event.status === 'active' && (
+              <Button
+                variant="primary"
+                size="sm"
+                leftIcon={<IconCalendarEvent size={16} />}
+                onClick={() => setFinalizeOpen(true)}
+              >
+                日程を確定
+              </Button>
+            )}
+          </div>
+
+          <div className="mt-4">
+            <ScheduleAvailabilityTable
+              event={event}
+              currentUserId={user?.id ?? ''}
+              ownMarks={ownMarks}
+              editable={canEditMarks}
+              onToggleOwnMark={handleToggleOwnMark}
+            />
+          </div>
+
+          {!isCreator && event.status === 'active' && (
+            <div className="mt-4 flex items-center gap-3">
+              {hasJoined ? (
+                <Button variant="ghost" size="sm" disabled={joining} onClick={handleLeave}>
+                  参加を取り消す
+                </Button>
+              ) : (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={joining || surveyClosed}
+                  onClick={handleJoinSurvey}
+                >
+                  参加
+                </Button>
+              )}
+              {!hasJoined && surveyClosed && (
+                <span className="text-xs text-ds-text-muted">回答受付は終了しました</span>
+              )}
+            </div>
+          )}
+        </Panel>
+      ) : (
+        <>
+          {event.status === 'active' && !isExpired && (
+            <Panel className="mt-6 p-5 sm:p-6">
+              {!isCreator && (
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <div className="grid w-full grid-cols-3 gap-1 rounded-ds-md border-[0.5px] border-ds-border bg-ds-surface-hover p-1">
+                    {(
+                      [
+                        { value: 'attending', label: '参加' },
+                        { value: 'pending', label: '検討中' },
+                        { value: 'declined', label: '不参加' },
+                      ] as const
+                    ).map((opt) => {
+                      const active = event.current_user_status === opt.value;
+                      return (
+                        <Button
+                          key={opt.value}
+                          type="button"
+                          variant={active ? 'primary' : 'ghost'}
+                          size="sm"
+                          disabled={joining}
+                          onClick={() => handleJoin(opt.value)}
+                        >
+                          {opt.label}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                  {event.current_user_status && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={joining}
+                      onClick={handleLeave}
+                    >
+                      回答を取り消す
+                    </Button>
+                  )}
+                </div>
+              )}
+
+              {!isCreator && event.current_user_status && (
+                <div className="mt-4">
+                  {showComment ? (
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+                      <div className="flex-1">
+                        <Input
+                          type="text"
+                          value={comment}
+                          onChange={(e) => setComment(e.target.value)}
+                          placeholder="一言コメント"
+                          maxLength={50}
+                        />
+                        <div className="mt-1 text-right text-xs text-ds-text-muted">
+                          {comment.length}/50
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 gap-2">
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          disabled={savingComment}
+                          onClick={handleSaveComment}
+                        >
+                          {savingComment ? '保存中' : '保存'}
+                        </Button>
+                        {comment && (
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            disabled={savingComment}
+                            onClick={handleDeleteComment}
+                          >
+                            削除
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowComment(true)}
+                      className="text-xs text-ds-text-muted hover:text-ds-text underline"
+                    >
+                      {comment ? 'コメントを編集' : '+ 一言コメントを追加'}
+                    </button>
+                  )}
+                </div>
+              )}
+            </Panel>
+          )}
+
+          <Panel className="mt-6 p-5 sm:p-6">
+            <h2 className="text-base font-bold text-ds-text">参加者</h2>
+            {event.participants && event.participants.length > 0 ? (
+              <div className="mt-3 space-y-2">
+                <div className="flex flex-wrap gap-4 text-xs font-medium text-ds-text-muted">
+                  <span>参加: {attendingCount}</span>
+                  <span>検討中: {pendingCount}</span>
+                  <span>不参加: {declinedCount}</span>
+                </div>
+                <div className="divide-y-[0.5px] divide-ds-border">
+                  {event.participants.map((p) => {
+                    const pStatus = getParticipantStatus(p.status);
                     return (
-                      <Button
-                        key={opt.value}
-                        type="button"
-                        variant={active ? 'primary' : 'ghost'}
-                        size="sm"
-                        disabled={joining}
-                        onClick={() => handleJoin(opt.value)}
-                      >
-                        {opt.label}
-                      </Button>
+                      <div key={p.id} className="py-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5">
+                            <Avatar src={p.user?.avatar_url} name={p.user?.name} size="sm" />
+                            <span className="text-sm font-medium text-ds-text">
+                              {p.user?.name || 'Unknown'}
+                            </span>
+                          </div>
+                          <Badge tone={pStatus.tone}>{pStatus.label}</Badge>
+                        </div>
+                        {p.comment && (
+                          <p className="mt-1 pl-8 text-xs text-ds-text-muted">{p.comment}</p>
+                        )}
+                      </div>
                     );
                   })}
                 </div>
-                {event.current_user_status && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={joining}
-                    onClick={handleLeave}
-                  >
-                    回答を取り消す
-                  </Button>
-                )}
               </div>
+            ) : (
+              <p className="mt-3 text-sm text-ds-text-muted">まだ参加者がいません</p>
             )}
+          </Panel>
+        </>
+      )}
 
-            {!isCreator && event.current_user_status && (
-              <div className="mt-4">
-                {showComment ? (
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
-                    <div className="flex-1">
-                      <Input
-                        type="text"
-                        value={comment}
-                        onChange={(e) => setComment(e.target.value)}
-                        placeholder="一言コメント"
-                        maxLength={50}
-                      />
-                      <div className="mt-1 text-right text-xs text-ds-text-muted">
-                        {comment.length}/50
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 gap-2">
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        disabled={savingComment}
-                        onClick={handleSaveComment}
-                      >
-                        {savingComment ? '保存中' : '保存'}
-                      </Button>
-                      {comment && (
-                        <Button
-                          variant="danger"
-                          size="sm"
-                          disabled={savingComment}
-                          onClick={handleDeleteComment}
-                        >
-                          削除
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setShowComment(true)}
-                    className="text-xs text-ds-text-muted hover:text-ds-text underline"
-                  >
-                    {comment ? 'コメントを編集' : '+ 一言コメントを追加'}
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-      </Panel>
-
-      <Panel className="mt-6 p-5 sm:p-6">
-        <h2 className="text-base font-bold text-ds-text">参加者</h2>
-        {event.participants && event.participants.length > 0 ? (
-          <div className="mt-3 space-y-2">
-            <div className="flex flex-wrap gap-4 text-xs font-medium text-ds-text-muted">
-              <span>参加: {attendingCount}</span>
-              <span>検討中: {pendingCount}</span>
-              <span>不参加: {declinedCount}</span>
-            </div>
-            <div className="divide-y-[0.5px] divide-ds-border">
-              {event.participants.map((p) => {
-                const pStatus = getParticipantStatus(p.status);
-                return (
-                  <div key={p.id} className="py-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5">
-                        <Avatar src={p.user?.avatar_url} name={p.user?.name} size="sm" />
-                        <span className="text-sm font-medium text-ds-text">
-                          {p.user?.name || 'Unknown'}
-                        </span>
-                      </div>
-                      <Badge tone={pStatus.tone}>{pStatus.label}</Badge>
-                    </div>
-                    {p.comment && (
-                      <p className="mt-1 pl-8 text-xs text-ds-text-muted">{p.comment}</p>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        ) : (
-          <p className="mt-3 text-sm text-ds-text-muted">まだ参加者がいません</p>
-        )}
-      </Panel>
+      {finalizeOpen && (
+        <FinalizeDialog
+          dates={event.candidate_dates}
+          busy={finalizing}
+          onClose={() => setFinalizeOpen(false)}
+          onConfirm={handleFinalize}
+        />
+      )}
     </PageContainer>
   );
 }
