@@ -11,6 +11,18 @@ export interface User {
   updated_at: string;
 }
 
+export type ScheduleMode = 'normal' | 'ambiguous';
+export type AvailabilityMark = '' | 'o' | 't' | 'x';
+
+export interface Availability {
+  id: string;
+  event_id: string;
+  user_id: string;
+  marks: AvailabilityMark[];
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Event {
   id: string;
   creator_id: string;
@@ -23,10 +35,15 @@ export interface Event {
   notification_timing: number[];
   status: string;
   link_only: boolean;
+  schedule_mode: ScheduleMode;
+  candidate_dates: string[];
+  finalized_at: string | null;
   created_at: string;
   updated_at: string;
   creator?: User;
   participants?: Participant[];
+  availability?: Availability[];
+  best_dates?: string[];
   current_user_status?: string | null;
 }
 
@@ -86,6 +103,9 @@ export interface CreateEventInput {
   deadline?: string;
   notification_timing?: number[];
   link_only?: boolean;
+  schedule_mode?: ScheduleMode;
+  candidate_dates?: string[];
+  marks?: AvailabilityMark[];
 }
 
 export interface UpdateEventInput {
