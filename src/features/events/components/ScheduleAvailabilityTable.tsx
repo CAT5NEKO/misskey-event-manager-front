@@ -27,7 +27,7 @@ export function ScheduleAvailabilityTable({
   });
 
   const bestSet = new Set(event.best_dates ?? []);
-  const dates = event.candidate_dates;
+  const dates = event.candidate_dates ?? [];
 
   return (
     <div className="overflow-x-auto rounded-ds-lg border-[0.5px] border-ds-border bg-ds-surface">

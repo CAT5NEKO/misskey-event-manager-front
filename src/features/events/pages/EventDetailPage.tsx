@@ -86,7 +86,7 @@ export function EventDetailPage() {
       const my = e.participants?.find((p) => p.user_id === user?.id);
       setComment(my?.comment || '');
       setShowComment(false);
-      const base = Array(e.candidate_dates.length).fill('') as AvailabilityMark[];
+      const base = Array((e.candidate_dates ?? []).length).fill('') as AvailabilityMark[];
       e.availability?.forEach((a) => {
         if (a.user_id === user?.id) {
           a.marks.forEach((m, i) => {
@@ -259,6 +259,7 @@ export function EventDetailPage() {
 
   const isCreator = user?.id === event.creator_id;
   const isAdmin = Boolean(user?.is_admin);
+  const candidateDates = event.candidate_dates ?? [];
   const isSurvey = event.schedule_mode === 'ambiguous' && !event.finalized_at;
   const isFinalizedAmbiguous = event.schedule_mode === 'ambiguous' && Boolean(event.finalized_at);
   const isExpired = isEventExpired(event);
@@ -329,11 +330,11 @@ export function EventDetailPage() {
               <dd className="mt-0.5 text-sm text-ds-text">{event.location}</dd>
             </div>
           )}
-          {isSurvey && event.candidate_dates.length > 0 && (
+          {isSurvey && candidateDates.length > 0 && (
             <div>
               <dt className="text-xs font-medium text-ds-text-muted">候補日</dt>
               <dd className="mt-0.5 text-sm text-ds-text">
-                {event.candidate_dates.map(formatCandidateDateLong).join('、')}
+                {candidateDates.map(formatCandidateDateLong).join('、')}
               </dd>
             </div>
           )}
@@ -568,7 +569,7 @@ export function EventDetailPage() {
 
       {finalizeOpen && (
         <FinalizeDialog
-          dates={event.candidate_dates}
+          dates={candidateDates}
           busy={finalizing}
           onClose={() => setFinalizeOpen(false)}
           onConfirm={handleFinalize}

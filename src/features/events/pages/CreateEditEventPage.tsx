@@ -113,9 +113,10 @@ export function CreateEditEventPage() {
           setStatus(e.status);
           setLinkOnly(e.link_only ?? false);
           setScheduleMode(e.schedule_mode ?? 'normal');
-          if (e.candidate_dates.length > 0) {
-            setStartDate(e.candidate_dates[0]);
-            setEndDate(e.candidate_dates[e.candidate_dates.length - 1]);
+          const cd = e.candidate_dates ?? [];
+          if (cd.length > 0) {
+            setStartDate(cd[0]);
+            setEndDate(cd[cd.length - 1]);
           }
           const own = e.availability?.find((a) => a.user_id === e.creator_id);
           setMarks(own?.marks ?? []);
