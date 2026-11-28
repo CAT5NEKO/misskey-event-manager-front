@@ -1,7 +1,7 @@
 import { Avatar, Badge } from '@design-system/index';
 import { cn } from '@design-system/lib/cn';
 import type { AvailabilityMark, Event } from '@shared/types';
-import { formatCandidateDate, markSymbol, markTextClass } from '../lib/schedule';
+import { computeBestDates, formatCandidateDate, markSymbol, markTextClass } from '../lib/schedule';
 
 interface ScheduleAvailabilityTableProps {
   event: Event;
@@ -26,8 +26,11 @@ export function ScheduleAvailabilityTable({
     if (p.user) userMap.set(p.user.id, { name: p.user.name, avatar: p.user.avatar_url });
   });
 
-  const bestSet = new Set(event.best_dates ?? []);
   const dates = event.candidate_dates ?? [];
+  const markRows = (event.availability ?? []).map((a) =>
+    a.user_id === currentUserId ? ownMarks : a.marks,
+  );
+  const bestSet = computeBestDates(dates, markRows);
 
   return (
     <div className="overflow-x-auto rounded-ds-lg border-[0.5px] border-ds-border bg-ds-surface">

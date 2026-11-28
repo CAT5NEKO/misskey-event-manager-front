@@ -415,22 +415,16 @@ export function EventDetailPage() {
 
           {!isCreator && event.status === 'active' && (
             <div className="mt-4 flex items-center gap-3">
-              {hasJoined ? (
+              {surveyClosed ? (
+                <span className="text-xs text-ds-text-muted">回答受付は終了しました</span>
+              ) : hasJoined ? (
                 <Button variant="ghost" size="sm" disabled={joining} onClick={handleLeave}>
                   参加を取り消す
                 </Button>
               ) : (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  disabled={joining || surveyClosed}
-                  onClick={handleJoinSurvey}
-                >
+                <Button variant="primary" size="sm" disabled={joining} onClick={handleJoinSurvey}>
                   参加
                 </Button>
-              )}
-              {!hasJoined && surveyClosed && (
-                <span className="text-xs text-ds-text-muted">回答受付は終了しました</span>
               )}
             </div>
           )}

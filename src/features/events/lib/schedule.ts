@@ -51,9 +51,30 @@ export function formatCandidateDateLong(dateStr: string): string {
 }
 
 export function formatDateOnly(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
+  const d = parseDate(iso.slice(0, 10));
+  if (!d) return iso;
   return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日(${WEEKDAYS[d.getDay()]})`;
+}
+
+export function computeBestDates(
+  candidateDates: string[],
+  marksList: AvailabilityMark[][],
+): Set<string> {
+  const n = candidateDates.length;
+  const scores = new Array(n).fill(0);
+  for (const marks of marksList) {
+    for (let i = 0; i < n && i < marks.length; i++) {
+      const m = marks[i];
+      scores[i] += m === 'o' ? 1 : m === 't' ? 0.5 : 0;
+    }
+  }
+  const max = scores.reduce((a, b) => Math.max(a, b), 0);
+  const set = new Set<string>();
+  if (max <= 0) return set;
+  scores.forEach((s, i) => {
+    if (s === max) set.add(candidateDates[i]);
+  });
+  return set;
 }
 
 export function generateCandidateDates(start: string, end: string): string[] {
