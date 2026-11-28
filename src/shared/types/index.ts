@@ -90,11 +90,11 @@ export interface CreateEventInput {
 
 export interface UpdateEventInput {
   title?: string;
-  description?: string;
-  location?: string;
-  notes?: string;
-  event_date?: string;
-  deadline?: string;
+  description?: string | null;
+  location?: string | null;
+  notes?: string | null;
+  event_date?: string | null;
+  deadline?: string | null;
   notification_timing?: number[];
   status?: string;
   link_only?: boolean;

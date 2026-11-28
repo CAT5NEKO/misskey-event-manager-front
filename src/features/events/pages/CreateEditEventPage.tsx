@@ -67,7 +67,7 @@ export function CreateEditEventPage() {
           setNotes(e.notes || '');
           setEventDate(e.event_date ? e.event_date.slice(0, 16) : '');
           setDeadline(e.deadline ? e.deadline.slice(0, 16) : '');
-          setNotifTiming(e.notification_timing);
+          setNotifTiming(e.notification_timing ?? []);
           setStatus(e.status);
           setLinkOnly(e.link_only ?? false);
         })
@@ -96,13 +96,17 @@ export function CreateEditEventPage() {
     const now = new Date();
     const evDate = eventDate ? new Date(eventDate) : null;
     const dlDate = deadline ? new Date(deadline) : null;
-    if (evDate && evDate < now) errors.push('予定日は現在より未来の日時を指定してください');
-    if (dlDate && dlDate < now) errors.push('回答期限は現在より未来の日時を指定してください');
+    if (!isEdit && evDate && evDate < now) {
+      errors.push('予定日は現在より未来の日時を指定してください');
+    }
+    if (!isEdit && dlDate && dlDate < now) {
+      errors.push('回答期限は現在より未来の日時を指定してください');
+    }
     if (evDate && dlDate && dlDate > evDate) {
       errors.push('回答期限は予定日より前に設定してください');
     }
     return { errors, valid: errors.length === 0 };
-  }, [title, eventDate, deadline]);
+  }, [isEdit, title, eventDate, deadline]);
 
   const markTouched = (field: string) => {
     setTouchedFields((prev) => ({ ...prev, [field]: true }));
@@ -148,11 +152,11 @@ export function CreateEditEventPage() {
       if (isEdit && id) {
         const payload: UpdateEventInput = {
           title,
-          description: description || undefined,
-          location: location || undefined,
-          notes: notes || undefined,
-          event_date: eventDate ? new Date(eventDate).toISOString() : undefined,
-          deadline: deadline ? new Date(deadline).toISOString() : undefined,
+          description: description || null,
+          location: location || null,
+          notes: notes || null,
+          event_date: eventDate ? new Date(eventDate).toISOString() : null,
+          deadline: deadline ? new Date(deadline).toISOString() : null,
           notification_timing: timing,
           status,
           link_only: linkOnly,
