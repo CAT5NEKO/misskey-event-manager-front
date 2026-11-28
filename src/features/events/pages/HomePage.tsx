@@ -14,21 +14,13 @@ import {
   Spinner,
   Tabs,
 } from '@design-system/index';
+import { getEventStatus } from '../lib/schedule';
 
 const filterTabs = [
   { value: 'active', label: '募集中' },
   { value: 'past', label: '過去の予定' },
   { value: 'participating', label: '参加中' },
 ];
-
-function getEventStatus(event: Event): { label: string; tone: BadgeTone } {
-  if (event.status === 'cancelled') return { label: '中止', tone: 'danger' };
-  if (event.status === 'completed') return { label: '終了', tone: 'neutral' };
-  if (event.deadline && new Date(event.deadline) < new Date()) {
-    return { label: '期限切れ', tone: 'warning' };
-  }
-  return { label: '募集中', tone: 'neutral' };
-}
 
 function getUserStatus(status: string): { label: string; tone: BadgeTone } {
   if (status === 'attending') return { label: '参加', tone: 'success' };
