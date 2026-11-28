@@ -177,7 +177,7 @@ export function CreateEditEventPage() {
           notes: notes || undefined,
           event_date: eventDate ? new Date(eventDate).toISOString() : undefined,
           deadline: deadline ? new Date(deadline).toISOString() : undefined,
-          notification_timing: timing,
+          ...(timing.length > 0 ? { notification_timing: timing } : {}),
           link_only: linkOnly,
         };
         await api('/events', { method: 'POST', body: JSON.stringify(payload) });
