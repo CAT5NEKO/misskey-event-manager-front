@@ -25,6 +25,7 @@ import {
   Textarea,
 } from '@design-system/index';
 import { cn } from '@design-system/lib/cn';
+import { DateTimeField } from '../components/DateTimeField';
 import {
   countDaysInclusive,
   formatCandidateDate,
@@ -299,7 +300,7 @@ export function CreateEditEventPage() {
     <PageContainer>
       <PageHeader title={isEdit ? 'イベント編集' : '新規イベント'} />
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4 pb-16 min-[501px]:pb-0">
         <Panel className="p-5 sm:p-6">
           {limitReached && (
             <Info tone="danger">
@@ -370,10 +371,10 @@ export function CreateEditEventPage() {
                     </div>
                   </Field>
                   <Field label="回答期限" required error={fieldError('回答期限')}>
-                    <Input
-                      type="datetime-local"
+                    <DateTimeField
+                      mode="datetime-local"
                       value={deadline}
-                      onChange={(e) => setDeadline(e.target.value)}
+                      onChange={setDeadline}
                       onBlur={() => markTouched('回答期限')}
                     />
                   </Field>
@@ -382,29 +383,29 @@ export function CreateEditEventPage() {
                 <>
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <Field label="候補日（開始）" required error={fieldError('候補日')}>
-                      <Input
-                        type="date"
+                      <DateTimeField
+                        mode="date"
                         value={startDate}
                         min={tomorrowISODate()}
-                        onChange={(e) => setStartDate(e.target.value)}
+                        onChange={setStartDate}
                         onBlur={() => markTouched('候補日')}
                       />
                     </Field>
                     <Field label="候補日（終了）" required error={fieldError('候補日')}>
-                      <Input
-                        type="date"
+                      <DateTimeField
+                        mode="date"
                         value={endDate}
                         min={startDate || tomorrowISODate()}
-                        onChange={(e) => setEndDate(e.target.value)}
+                        onChange={setEndDate}
                         onBlur={() => markTouched('候補日')}
                       />
                     </Field>
                   </div>
                   <Field label="回答期限" required error={fieldError('回答期限')}>
-                    <Input
-                      type="datetime-local"
+                    <DateTimeField
+                      mode="datetime-local"
                       value={deadline}
-                      onChange={(e) => setDeadline(e.target.value)}
+                      onChange={setDeadline}
                       onBlur={() => markTouched('回答期限')}
                     />
                   </Field>
@@ -439,18 +440,18 @@ export function CreateEditEventPage() {
             ) : (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field label="予定日" error={fieldError('予定日')}>
-                  <Input
-                    type="datetime-local"
+                  <DateTimeField
+                    mode="datetime-local"
                     value={eventDate}
-                    onChange={(e) => setEventDate(e.target.value)}
+                    onChange={setEventDate}
                     onBlur={() => markTouched('予定日')}
                   />
                 </Field>
                 <Field label="回答期限" error={fieldError('回答期限')}>
-                  <Input
-                    type="datetime-local"
+                  <DateTimeField
+                    mode="datetime-local"
                     value={deadline}
-                    onChange={(e) => setDeadline(e.target.value)}
+                    onChange={setDeadline}
                     onBlur={() => markTouched('回答期限')}
                   />
                 </Field>
@@ -609,7 +610,7 @@ export function CreateEditEventPage() {
           )}
         </Panel>
 
-        <div className="sticky bottom-[var(--ds-min-bottom-spacing-mobile)] z-20 -mx-3 flex gap-2 border-t-[0.5px] border-ds-border bg-ds-bg px-3 py-3 min-[501px]:bottom-0 sm:-mx-4 sm:px-4">
+        <div className="fixed inset-x-0 bottom-[var(--ds-bottom-nav-offset)] z-30 flex gap-2 border-t-[0.5px] border-ds-border bg-ds-bg px-3 py-3 min-[501px]:sticky min-[501px]:bottom-0 min-[501px]:left-auto min-[501px]:right-auto min-[501px]:-mx-3 sm:-mx-4 sm:px-4">
           <Button
             type="submit"
             variant="primary"

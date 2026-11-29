@@ -54,11 +54,10 @@
   --ds-sidebar-width: 250px;
   --ds-sidebar-icon-width: 80px;
   --ds-bottom-nav-height: 72px;
+  --ds-bottom-nav-offset: calc(var(--ds-bottom-nav-height) + env(safe-area-inset-bottom, 0px));
   --ds-content-max-width: 760px;
   --ds-content-wide-max-width: 1120px;
-  --ds-min-bottom-spacing-mobile: calc(
-    var(--ds-bottom-nav-height) + max(12px, env(safe-area-inset-bottom, 0px))
-  );
+  --ds-min-bottom-spacing-mobile: var(--ds-bottom-nav-offset);
 
   --ds-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   --ds-shadow-top: 0 -4px 8px -6px rgba(0, 0, 0, 0.2);
