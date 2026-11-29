@@ -5,7 +5,30 @@ on:
   pull_request:
 
 jobs:
-  frontend:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tz: ['Asia/Tokyo', 'UTC', 'America/New_York']
+    env:
+      TZ: ${{ matrix.tz }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests (${{ matrix.tz }})
+        run: npm test
+
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,9 +44,6 @@ jobs:
 
       - name: Check formatting
         run: npm run format:check
-
-      - name: Run unit tests
-        run: npm test
 
       - name: Type check and build
         run: npm run build
