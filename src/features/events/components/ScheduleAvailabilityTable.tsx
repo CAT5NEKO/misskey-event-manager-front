@@ -33,7 +33,7 @@ export function ScheduleAvailabilityTable({
   const bestSet = computeBestDates(dates, markRows);
 
   return (
-    <div className="max-h-[70vh] overflow-auto overscroll-contain rounded-ds-lg border-[0.5px] border-ds-border bg-ds-surface">
+    <div className="overflow-x-auto rounded-ds-lg border-[0.5px] border-ds-border bg-ds-surface sm:max-h-[70vh] sm:overflow-y-auto">
       <table className="w-full border-separate border-spacing-0 text-sm">
         <thead>
           <tr>
@@ -46,9 +46,9 @@ export function ScheduleAvailabilityTable({
                 <th
                   key={d}
                   className={cn(
-                    'sticky top-0 z-10 min-w-[64px] border-b-[0.5px] border-ds-border px-2 py-2.5 text-center text-xs font-medium',
+                    'sticky top-0 z-20 min-w-[64px] border-b-[0.5px] border-ds-border px-2 py-2.5 text-center text-xs font-medium',
                     isBest
-                      ? 'bg-ds-accent-subtle text-ds-success-text'
+                      ? 'bg-ds-accent-subtle-solid text-ds-success-text'
                       : 'bg-ds-surface-hover text-ds-text-muted',
                   )}
                 >
@@ -67,7 +67,7 @@ export function ScheduleAvailabilityTable({
             const marks = isOwn ? ownMarks : a.marks;
             return (
               <tr key={a.id}>
-                <td className="sticky left-0 z-20 border-b-[0.5px] border-r-[0.5px] border-ds-border bg-ds-surface px-3 py-2">
+                <td className="sticky left-0 z-10 border-b-[0.5px] border-r-[0.5px] border-ds-border bg-ds-surface px-3 py-2">
                   <div className="flex items-center gap-2">
                     <Avatar src={user?.avatar} name={user?.name} size="sm" />
                     <span className="truncate text-sm font-medium text-ds-text">

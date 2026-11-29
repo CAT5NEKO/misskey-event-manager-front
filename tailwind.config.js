@@ -1,9 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: [
-    "./index.html",
-    "./src/**/*.{js,ts,jsx,tsx}",
-  ],
+  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     colors: {
       transparent: 'transparent',
@@ -23,6 +20,7 @@ export default {
         accent: 'var(--ds-color-accent)',
         'accent-hover': 'var(--ds-color-accent-hover)',
         'accent-subtle': 'var(--ds-color-accent-subtle)',
+        'accent-subtle-solid': 'var(--ds-color-accent-subtle-solid)',
         'on-accent': 'var(--ds-color-on-accent)',
         danger: 'var(--ds-color-danger)',
         'danger-hover': 'var(--ds-color-danger-hover)',
@@ -86,4 +84,4 @@ export default {
     },
   },
   plugins: [],
-}
+};
