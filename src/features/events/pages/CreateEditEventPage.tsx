@@ -72,7 +72,7 @@ export function CreateEditEventPage() {
   const [scheduleMode, setScheduleMode] = useState<ScheduleMode>('normal');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
-  const [marks, setMarks] = useState<AvailabilityMark[]>([]);
+  const [marksByDate, setMarksByDate] = useState<Record<string, AvailabilityMark>>({});
   const [loading, setLoading] = useState(false);
   const [fetchingEvent, setFetchingEvent] = useState(isEdit);
   const [error, setError] = useState('');
@@ -91,16 +91,10 @@ export function CreateEditEventPage() {
     [scheduleMode, startDate, endDate],
   );
 
-  useEffect(() => {
-    if (scheduleMode !== 'ambiguous') return;
-    setMarks((prev) => {
-      const next = Array(candidateDates.length).fill('') as AvailabilityMark[];
-      for (let i = 0; i < Math.min(prev.length, next.length); i++) {
-        next[i] = prev[i];
-      }
-      return next;
-    });
-  }, [candidateDates.length, scheduleMode]);
+  const marks = useMemo(
+    () => candidateDates.map((d) => marksByDate[d] ?? '') as AvailabilityMark[],
+    [candidateDates, marksByDate],
+  );
 
   useEffect(() => {
     mountedRef.current = true;
@@ -125,7 +119,11 @@ export function CreateEditEventPage() {
             setEndDate(cd[cd.length - 1]);
           }
           const own = e.availability?.find((a) => a.user_id === e.creator_id);
-          setMarks(own?.marks ?? []);
+          const map: Record<string, AvailabilityMark> = {};
+          cd.forEach((d, i) => {
+            map[d] = own?.marks?.[i] ?? '';
+          });
+          setMarksByDate(map);
         })
         .catch(() => {
           if (mountedRef.current) navigate('/');
@@ -206,11 +204,9 @@ export function CreateEditEventPage() {
   };
 
   const toggleMark = (index: number) => {
-    setMarks((prev) => {
-      const next = [...prev];
-      next[index] = nextMark(next[index] ?? '');
-      return next;
-    });
+    const date = candidateDates[index];
+    if (!date) return;
+    setMarksByDate((prev) => ({ ...prev, [date]: nextMark(prev[date] ?? '') }));
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -406,8 +402,9 @@ export function CreateEditEventPage() {
                           </span>
                           <button
                             type="button"
+                            aria-label={`${formatCandidateDateLong(d)}：現在${markSymbol(marks[i] ?? '') || '未回答'}。タップで変更`}
                             onClick={() => toggleMark(i)}
-                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-ds-md border-[0.5px] border-ds-border bg-ds-surface text-base font-bold transition-colors hover:bg-ds-surface-hover"
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-ds-md border-[0.5px] border-ds-border bg-ds-surface text-base font-bold transition-colors hover:bg-ds-surface-hover"
                           >
                             <span className={markTextClass(marks[i] ?? '')}>
                               {markSymbol(marks[i] ?? '') || '・'}
