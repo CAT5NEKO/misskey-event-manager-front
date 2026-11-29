@@ -52,6 +52,10 @@ function mapsSearchUrl(location: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location.trim())}`;
 }
 
+function containsHttpUrl(value: string): boolean {
+  return /https?:\/\/\S+/i.test(value);
+}
+
 function getParticipantStatus(status: string): { label: string; tone: BadgeTone } {
   if (status === 'attending') return { label: '参加', tone: 'success' };
   if (status === 'pending') return { label: '検討中', tone: 'warning' };
@@ -377,7 +381,9 @@ export function EventDetailPage() {
                   <a
                     href={locationExternal}
                     target="_blank"
-                    rel="noopener noreferrer"
+                    rel="noopener noreferrer nofollow"
+                    referrerPolicy="no-referrer"
+                    title={locationExternal}
                     className="break-all text-ds-text underline decoration-ds-border-strong underline-offset-2 hover:text-ds-text-strong"
                   >
                     {event.location}
@@ -385,15 +391,18 @@ export function EventDetailPage() {
                 ) : (
                   <>
                     <span className="whitespace-pre-wrap break-words">{event.location}</span>
-                    <a
-                      href={mapsSearchUrl(locationText)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-1 flex w-fit items-center gap-1 text-xs text-ds-accent hover:underline"
-                    >
-                      <IconMapPin size={14} aria-hidden="true" />
-                      地図で開く
-                    </a>
+                    {!containsHttpUrl(locationText) && (
+                      <a
+                        href={mapsSearchUrl(locationText)}
+                        target="_blank"
+                        rel="noopener noreferrer nofollow"
+                        referrerPolicy="no-referrer"
+                        className="mt-1 flex w-fit items-center gap-1 text-xs text-ds-accent hover:underline"
+                      >
+                        <IconMapPin size={14} aria-hidden="true" />
+                        地図で開く
+                      </a>
+                    )}
                   </>
                 )}
               </dd>
