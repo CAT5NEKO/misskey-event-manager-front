@@ -87,11 +87,13 @@ export function EventDetailPage() {
   const [finalizing, setFinalizing] = useState(false);
   const mountedRef = useRef(true);
   const savingMarksRef = useRef(false);
+  const fetchSeqRef = useRef(0);
 
   const fetchEvent = async () => {
     try {
       const e = await api<Event>(`/events/${id}`);
       if (!mountedRef.current) return;
+      fetchSeqRef.current += 1;
       setEvent(e);
       document.title = `${e.title} - miSchedule`;
       const my = e.participants?.find((p) => p.user_id === user?.id);
@@ -207,6 +209,8 @@ export function EventDetailPage() {
   const handleToggleOwnMark = async (index: number) => {
     if (!id || savingMarksRef.current) return;
     savingMarksRef.current = true;
+    const seq = fetchSeqRef.current;
+    const before = ownMarks;
     const updated = [...ownMarks];
     updated[index] = nextMark(updated[index] ?? '');
     setOwnMarks(updated);
@@ -216,7 +220,7 @@ export function EventDetailPage() {
         body: JSON.stringify({ marks: updated }),
       });
     } catch (err) {
-      setOwnMarks(ownMarks);
+      if (fetchSeqRef.current === seq) setOwnMarks(before);
       if (mountedRef.current) await showError(err, '回答の保存に失敗しました');
     } finally {
       savingMarksRef.current = false;
