@@ -145,38 +145,39 @@ export function CreateEditEventPage() {
   }, [isEdit]);
 
   const validation = useMemo(() => {
-    const errors: string[] = [];
-    if (!title.trim()) errors.push('タイトルを入力してください');
+    const errors: { field: string; message: string }[] = [];
+    const add = (field: string, message: string) => errors.push({ field, message });
+    if (!title.trim()) add('タイトル', 'タイトルを入力してください');
     const now = new Date();
     const evDate = eventDate ? new Date(eventDate) : null;
     const dlDate = deadline ? new Date(deadline) : null;
     if (scheduleMode === 'ambiguous') {
-      if (!startDate) errors.push('候補日の開始日を入力してください');
-      if (!endDate) errors.push('候補日の終了日を入力してください');
+      if (!startDate) add('候補日', '候補日の開始日を入力してください');
+      if (!endDate) add('候補日', '候補日の終了日を入力してください');
       if (startDate && endDate) {
         if (candidateDayCount < 1 || candidateDayCount > 7) {
-          errors.push('候補日は開始日から終了日まで最大7日で指定してください');
+          add('候補日', '候補日は開始日から終了日まで最大7日で指定してください');
         }
         if (!isEdit && startDate < tomorrowISODate()) {
-          errors.push('候補日は現在より未来の日付を指定してください');
+          add('候補日', '候補日は現在より未来の日付を指定してください');
         }
       }
-      if (!dlDate) errors.push('曖昧日程モードでは回答期限を指定してください');
+      if (!dlDate) add('回答期限', '曖昧日程モードでは回答期限を指定してください');
       if (!isEdit && dlDate && dlDate < now) {
-        errors.push('回答期限は現在より未来の日時を指定してください');
+        add('回答期限', '回答期限は現在より未来の日時を指定してください');
       }
       if (dlDate && startDate && dlDate >= new Date(`${startDate}T00:00:00`)) {
-        errors.push('回答期限は開始日より前に設定してください');
+        add('回答期限', '回答期限は開始日より前に設定してください');
       }
     } else {
       if (!isEdit && evDate && evDate < now) {
-        errors.push('予定日は現在より未来の日時を指定してください');
+        add('予定日', '予定日は現在より未来の日時を指定してください');
       }
       if (!isEdit && dlDate && dlDate < now) {
-        errors.push('回答期限は現在より未来の日時を指定してください');
+        add('回答期限', '回答期限は現在より未来の日時を指定してください');
       }
       if (evDate && dlDate && dlDate > evDate) {
-        errors.push('回答期限は予定日より前に設定してください');
+        add('回答期限', '回答期限は予定日より前に設定してください');
       }
     }
     return { errors, valid: errors.length === 0 };
@@ -188,7 +189,7 @@ export function CreateEditEventPage() {
 
   const fieldError = (field: string) => {
     if (!submitted && !touchedFields[field]) return undefined;
-    return validation.errors.find((e) => e.includes(field));
+    return validation.errors.find((e) => e.field === field)?.message;
   };
 
   const handleAddCustomTiming = () => {
