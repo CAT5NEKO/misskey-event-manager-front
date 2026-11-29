@@ -6,6 +6,7 @@ import {
   IconCalendarEvent,
   IconCheck,
   IconEdit,
+  IconMapPin,
   IconShare,
   IconTrash,
 } from '@tabler/icons-react';
@@ -35,6 +36,21 @@ import {
   nextMark,
   todayISODate,
 } from '../lib/schedule';
+
+function toExternalUrl(value: string): string | null {
+  const v = value.trim();
+  if (!/^https?:\/\//i.test(v)) return null;
+  try {
+    const u = new URL(v);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+function mapsSearchUrl(location: string): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location.trim())}`;
+}
 
 function getParticipantStatus(status: string): { label: string; tone: BadgeTone } {
   if (status === 'attending') return { label: '参加', tone: 'success' };
@@ -286,6 +302,8 @@ export function EventDetailPage() {
   const isCreator = user?.id === event.creator_id;
   const isAdmin = Boolean(user?.is_admin);
   const candidateDates = event.candidate_dates ?? [];
+  const locationText = event.location?.trim() ?? '';
+  const locationExternal = locationText ? toExternalUrl(locationText) : null;
   const isSurvey = event.schedule_mode === 'ambiguous' && !event.finalized_at;
   const isFinalizedAmbiguous = event.schedule_mode === 'ambiguous' && Boolean(event.finalized_at);
   const isExpired = isEventExpired(event);
@@ -351,10 +369,34 @@ export function EventDetailPage() {
         </div>
 
         <dl className="mt-6 space-y-4 border-t-[0.5px] border-ds-border pt-4">
-          {event.location && (
+          {locationText && (
             <div>
               <dt className="text-xs font-medium text-ds-text-muted">場所</dt>
-              <dd className="mt-0.5 text-sm text-ds-text">{event.location}</dd>
+              <dd className="mt-0.5 text-sm text-ds-text">
+                {locationExternal ? (
+                  <a
+                    href={locationExternal}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="break-all text-ds-text underline decoration-ds-border-strong underline-offset-2 hover:text-ds-text-strong"
+                  >
+                    {event.location}
+                  </a>
+                ) : (
+                  <>
+                    <span className="whitespace-pre-wrap break-words">{event.location}</span>
+                    <a
+                      href={mapsSearchUrl(locationText)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-1 flex w-fit items-center gap-1 text-xs text-ds-accent hover:underline"
+                    >
+                      <IconMapPin size={14} aria-hidden="true" />
+                      地図で開く
+                    </a>
+                  </>
+                )}
+              </dd>
             </div>
           )}
           {isSurvey && candidateDates.length > 0 && (
