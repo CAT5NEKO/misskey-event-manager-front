@@ -4,6 +4,8 @@ import {
   computeBestDates,
   countDaysInclusive,
   effectiveExpiry,
+  formatCandidateDate,
+  formatDateOnly,
   generateCandidateDates,
   getEventStatus,
   isEventExpired,
@@ -237,5 +239,36 @@ describe('computeBestDates', () => {
 
   it('ignores indices beyond a short marks row', () => {
     expect([...computeBestDates(['2026-12-01', '2026-12-02'], [['o']])]).toEqual(['2026-12-01']);
+  });
+});
+
+describe('date formatting (timezone-stable)', () => {
+  it('formats candidate dates with weekday', () => {
+    expect(formatCandidateDate('2026-12-03')).toBe('12/3(木)');
+    expect(formatCandidateDate('2026-01-05')).toBe('1/5(月)');
+  });
+
+  it('formats date-only from a timestamp regardless of time/offset', () => {
+    expect(formatDateOnly('2026-12-03T23:59:59+09:00')).toBe('2026年12月3日(木)');
+    expect(formatDateOnly('2026-12-03T00:00:00Z')).toBe('2026年12月3日(木)');
+  });
+
+  it('returns the raw value for unparseable input', () => {
+    expect(formatDateOnly('not-a-date')).toBe('not-a-date');
+    expect(formatCandidateDate('not-a-date')).toBe('not-a-date');
+  });
+});
+
+describe('range across calendar boundaries', () => {
+  it('counts inclusive days across a month boundary', () => {
+    expect(countDaysInclusive('2026-01-30', '2026-02-02')).toBe(4);
+  });
+
+  it('generates candidate dates across a year boundary', () => {
+    expect(generateCandidateDates('2026-12-30', '2027-01-01')).toEqual([
+      '2026-12-30',
+      '2026-12-31',
+      '2027-01-01',
+    ]);
   });
 });
