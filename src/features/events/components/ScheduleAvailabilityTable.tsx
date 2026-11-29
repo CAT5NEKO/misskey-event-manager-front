@@ -29,12 +29,13 @@ export function ScheduleAvailabilityTable({
 
   const dates = event.candidate_dates ?? [];
   const markRows = (event.availability ?? []).map((a) =>
-    a.user_id === currentUserId ? ownMarks : a.marks,
+    a.user_id === currentUserId ? ownMarks : (a.marks ?? []),
   );
   const bestSet = computeBestDates(dates, markRows);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const lastScrollAtRef = useRef(0);
+  const lastLeftRef = useRef(0);
   const [canScrollRight, setCanScrollRight] = useState(false);
 
   const updateScrollHint = () => {
@@ -45,13 +46,25 @@ export function ScheduleAvailabilityTable({
 
   useEffect(() => {
     updateScrollHint();
-    const onResize = () => updateScrollHint();
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    const el = scrollRef.current;
+    const ro =
+      el && typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => updateScrollHint())
+        : undefined;
+    ro?.observe(el as Element);
+    window.addEventListener('resize', updateScrollHint);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', updateScrollHint);
+    };
   }, [dates.length, event.availability?.length]);
 
   const handleScroll = () => {
-    lastScrollAtRef.current = performance.now();
+    const el = scrollRef.current;
+    if (el && Math.abs(el.scrollLeft - lastLeftRef.current) > 0) {
+      lastScrollAtRef.current = performance.now();
+      lastLeftRef.current = el.scrollLeft;
+    }
     updateScrollHint();
   };
 
@@ -70,7 +83,10 @@ export function ScheduleAvailabilityTable({
         <table className="w-full border-separate border-spacing-0 text-sm">
           <thead>
             <tr>
-              <th className="sticky left-0 top-0 z-30 min-w-[104px] border-b-[0.5px] border-r-[0.5px] border-ds-border bg-ds-surface-hover px-2 py-2.5 text-left text-xs font-medium text-ds-text-muted sm:min-w-[132px] sm:px-3">
+              <th
+                scope="col"
+                className="sticky left-0 top-0 z-30 min-w-[104px] border-b-[0.5px] border-r-[0.5px] border-ds-border bg-ds-surface-hover px-2 py-2.5 text-left text-xs font-medium text-ds-text-muted sm:min-w-[132px] sm:px-3"
+              >
                 参加者
               </th>
               {dates.map((d) => {
@@ -78,6 +94,7 @@ export function ScheduleAvailabilityTable({
                 return (
                   <th
                     key={d}
+                    scope="col"
                     className={cn(
                       'sticky top-0 z-20 min-w-[64px] border-b-[0.5px] border-ds-border px-2 py-2.5 text-center text-xs font-medium',
                       isBest
@@ -97,10 +114,13 @@ export function ScheduleAvailabilityTable({
               const user = userMap.get(a.user_id);
               const isOwn = a.user_id === currentUserId;
               const isCreator = a.user_id === event.creator_id;
-              const marks = isOwn ? ownMarks : a.marks;
+              const marks = isOwn ? ownMarks : (a.marks ?? []);
               return (
                 <tr key={a.id}>
-                  <td className="sticky left-0 z-10 border-b-[0.5px] border-r-[0.5px] border-ds-border bg-ds-surface px-2 py-2 sm:px-3">
+                  <th
+                    scope="row"
+                    className="sticky left-0 z-10 border-b-[0.5px] border-r-[0.5px] border-ds-border bg-ds-surface px-2 py-2 text-left font-normal sm:px-3"
+                  >
                     <div className="flex items-center gap-2">
                       <Avatar src={user?.avatar} name={user?.name} size="sm" />
                       <span className="min-w-0 truncate text-sm font-medium text-ds-text">
@@ -108,7 +128,7 @@ export function ScheduleAvailabilityTable({
                       </span>
                       {isCreator && <Badge tone="neutral">作成者</Badge>}
                     </div>
-                  </td>
+                  </th>
                   {dates.map((d, i) => {
                     const isBest = bestSet.has(d);
                     const mark = marks[i] ?? '';
@@ -124,7 +144,7 @@ export function ScheduleAvailabilityTable({
                         {cell ? (
                           <button
                             type="button"
-                            aria-label={`${formatCandidateDate(d)} の回答を変更`}
+                            aria-label={`${formatCandidateDate(d)}：現在${markSymbol(mark) || '未回答'}。タップで変更`}
                             onClick={() => handleCellClick(i)}
                             className="flex h-11 w-full items-center justify-center text-base font-bold transition-colors hover:bg-ds-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ds-focus"
                           >
