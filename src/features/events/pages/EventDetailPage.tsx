@@ -22,6 +22,7 @@ import {
   PageContainer,
   Panel,
   Spinner,
+  useAlert,
   useConfirm,
 } from '@design-system/index';
 import { ScheduleAvailabilityTable } from '../components/ScheduleAvailabilityTable';
@@ -32,6 +33,7 @@ import {
   getEventStatus,
   isEventExpired,
   nextMark,
+  todayISODate,
 } from '../lib/schedule';
 
 function getParticipantStatus(status: string): { label: string; tone: BadgeTone } {
@@ -63,6 +65,15 @@ export function EventDetailPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const confirm = useConfirm();
+  const alert = useAlert();
+
+  const showError = async (err: unknown, fallback: string) => {
+    await alert({
+      title: 'エラー',
+      message: err instanceof Error ? err.message : fallback,
+      tone: 'danger',
+    });
+  };
 
   const [event, setEvent] = useState<Event | null>(null);
   const [loading, setLoading] = useState(true);
@@ -89,7 +100,7 @@ export function EventDetailPage() {
       const base = Array((e.candidate_dates ?? []).length).fill('') as AvailabilityMark[];
       e.availability?.forEach((a) => {
         if (a.user_id === user?.id) {
-          a.marks.forEach((m, i) => {
+          (a.marks ?? []).forEach((m, i) => {
             base[i] = m;
           });
         }
@@ -127,6 +138,8 @@ export function EventDetailPage() {
     try {
       await api(`/events/${id}/join`, { method: 'POST', body: JSON.stringify({ status }) });
       await fetchEvent();
+    } catch (err) {
+      if (mountedRef.current) await showError(err, '参加の更新に失敗しました');
     } finally {
       if (mountedRef.current) setJoining(false);
     }
@@ -138,6 +151,8 @@ export function EventDetailPage() {
     try {
       await api(`/events/${id}/join`, { method: 'POST', body: JSON.stringify({}) });
       await fetchEvent();
+    } catch (err) {
+      if (mountedRef.current) await showError(err, '参加に失敗しました');
     } finally {
       if (mountedRef.current) setJoining(false);
     }
@@ -149,6 +164,8 @@ export function EventDetailPage() {
     try {
       await api(`/events/${id}/join`, { method: 'DELETE' });
       await fetchEvent();
+    } catch (err) {
+      if (mountedRef.current) await showError(err, '参加の取り消しに失敗しました');
     } finally {
       if (mountedRef.current) setJoining(false);
     }
@@ -164,6 +181,8 @@ export function EventDetailPage() {
       });
       setShowComment(false);
       await fetchEvent();
+    } catch (err) {
+      if (mountedRef.current) await showError(err, 'コメントの保存に失敗しました');
     } finally {
       if (mountedRef.current) setSavingComment(false);
     }
@@ -178,6 +197,8 @@ export function EventDetailPage() {
         body: JSON.stringify({ status: event.current_user_status, comment: '' }),
       });
       await fetchEvent();
+    } catch (err) {
+      if (mountedRef.current) await showError(err, 'コメントの削除に失敗しました');
     } finally {
       if (mountedRef.current) setSavingComment(false);
     }
@@ -194,8 +215,9 @@ export function EventDetailPage() {
         method: 'PUT',
         body: JSON.stringify({ marks: updated }),
       });
-    } catch {
+    } catch (err) {
       setOwnMarks(ownMarks);
+      if (mountedRef.current) await showError(err, '回答の保存に失敗しました');
     } finally {
       savingMarksRef.current = false;
     }
@@ -214,8 +236,8 @@ export function EventDetailPage() {
       await api(`/events/${id}/finalize`, { method: 'POST', body: JSON.stringify({ date }) });
       setFinalizeOpen(false);
       await fetchEvent();
-    } catch {
-      if (mountedRef.current) setFinalizeOpen(false);
+    } catch (err) {
+      if (mountedRef.current) await showError(err, '確定に失敗しました');
     } finally {
       if (mountedRef.current) setFinalizing(false);
     }
@@ -267,7 +289,8 @@ export function EventDetailPage() {
   const myParticipant = event.participants?.find((p) => p.user_id === user?.id);
   const hasJoined = Boolean(myParticipant);
   const surveyClosed = Boolean(event.deadline && new Date(event.deadline) < new Date());
-  const canEditMarks = isSurvey && (isCreator || (hasJoined && !surveyClosed));
+  const canEditMarks =
+    isSurvey && event.status === 'active' && (isCreator || (hasJoined && !surveyClosed));
 
   const attendingCount = event.participants?.filter((p) => p.status === 'attending').length || 0;
   const pendingCount = event.participants?.filter((p) => p.status === 'pending').length || 0;
@@ -563,7 +586,7 @@ export function EventDetailPage() {
 
       {finalizeOpen && (
         <FinalizeDialog
-          dates={candidateDates}
+          dates={candidateDates.filter((d) => d >= todayISODate())}
           busy={finalizing}
           onClose={() => setFinalizeOpen(false)}
           onConfirm={handleFinalize}
