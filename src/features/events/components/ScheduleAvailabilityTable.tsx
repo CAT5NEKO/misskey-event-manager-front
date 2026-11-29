@@ -33,7 +33,7 @@ export function ScheduleAvailabilityTable({
   const bestSet = computeBestDates(dates, markRows);
 
   return (
-    <div className="overflow-x-auto rounded-ds-lg border-[0.5px] border-ds-border bg-ds-surface">
+    <div className="max-h-[70vh] overflow-auto overscroll-contain rounded-ds-lg border-[0.5px] border-ds-border bg-ds-surface">
       <table className="w-full border-separate border-spacing-0 text-sm">
         <thead>
           <tr>
