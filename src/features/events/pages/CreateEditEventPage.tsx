@@ -24,8 +24,10 @@ import {
   Tabs,
   Textarea,
 } from '@design-system/index';
+import { cn } from '@design-system/lib/cn';
 import {
   countDaysInclusive,
+  formatCandidateDate,
   formatCandidateDateLong,
   generateCandidateDates,
   markSymbol,
@@ -275,6 +277,14 @@ export function CreateEditEventPage() {
   const limitReached =
     !isEdit && Boolean(limitInfo && limitInfo.max > 0 && limitInfo.current >= limitInfo.max);
 
+  const modeCardClass = (active: boolean) =>
+    cn(
+      'rounded-ds-md border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+      active
+        ? 'border-ds-accent bg-ds-accent-subtle'
+        : 'border-ds-border bg-ds-surface hover:bg-ds-surface-hover',
+    );
+
   if (fetchingEvent) {
     return (
       <PageContainer>
@@ -289,8 +299,8 @@ export function CreateEditEventPage() {
     <PageContainer>
       <PageHeader title={isEdit ? 'イベント編集' : '新規イベント'} />
 
-      <Panel className="p-5 sm:p-6">
-        <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <Panel className="p-5 sm:p-6">
           {limitReached && (
             <Info tone="danger">
               イベント数の上限（{limitInfo?.max}
@@ -298,64 +308,68 @@ export function CreateEditEventPage() {
             </Info>
           )}
 
-          <Field label="タイトル" required error={fieldError('タイトル')}>
-            <Input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              onBlur={() => markTouched('タイトル')}
-              maxLength={200}
-            />
-          </Field>
-
-          <Field label="説明">
-            <Textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={3}
-              maxLength={5000}
-            />
-          </Field>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="場所">
+          <section className={cn('space-y-4', limitReached && 'mt-4')}>
+            <h2 className="text-sm font-bold text-ds-text">基本情報</h2>
+            <Field label="タイトル" required error={fieldError('タイトル')}>
               <Input
                 type="text"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                maxLength={255}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                onBlur={() => markTouched('タイトル')}
+                maxLength={200}
               />
             </Field>
-            <Field label="メモ">
-              <Input
-                type="text"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                maxLength={255}
+            <Field label="説明">
+              <Textarea
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                rows={3}
+                maxLength={5000}
               />
             </Field>
-          </div>
+          </section>
 
-          <div className="border-t-[0.5px] border-ds-border pt-3">
-            <Switch
-              checked={scheduleMode === 'ambiguous'}
-              onChange={(checked) => setScheduleMode(checked ? 'ambiguous' : 'normal')}
-              disabled={isEdit}
-              label="曖昧日程モード"
-              description="複数の候補日から出欠を集めて最適な日程を決めます。作成後は変更できません。"
-            />
-          </div>
+          <section className="mt-6 space-y-4 border-t-[0.5px] border-ds-border pt-6">
+            <h2 className="text-sm font-bold text-ds-text">日程</h2>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                disabled={isEdit}
+                aria-pressed={scheduleMode === 'normal'}
+                onClick={() => setScheduleMode('normal')}
+                className={modeCardClass(scheduleMode === 'normal')}
+              >
+                <span className="block text-sm font-medium text-ds-text">単一日程で調整</span>
+                <span className="mt-1 block text-xs text-ds-text-muted">
+                  1つの日時で参加者を募集します
+                </span>
+              </button>
+              <button
+                type="button"
+                disabled={isEdit}
+                aria-pressed={scheduleMode === 'ambiguous'}
+                onClick={() => setScheduleMode('ambiguous')}
+                className={modeCardClass(scheduleMode === 'ambiguous')}
+              >
+                <span className="block text-sm font-medium text-ds-text">候補日で出欠調整</span>
+                <span className="mt-1 block text-xs text-ds-text-muted">
+                  複数の候補日に○△×を集めて日程を決めます
+                </span>
+              </button>
+            </div>
+            {isEdit && (
+              <p className="text-xs text-ds-text-muted">作成後にモード・候補日は変更できません。</p>
+            )}
 
-          {scheduleMode === 'ambiguous' ? (
-            <>
-              {isEdit ? (
+            {scheduleMode === 'ambiguous' ? (
+              isEdit ? (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Field label="候補日">
                     <div className="text-sm text-ds-text">
                       {candidateDates.map(formatCandidateDateLong).join('、')}
                     </div>
                   </Field>
-                  <Field label="回答期限" error={fieldError('回答期限')}>
+                  <Field label="回答期限" required error={fieldError('回答期限')}>
                     <Input
                       type="datetime-local"
                       value={deadline}
@@ -394,174 +408,220 @@ export function CreateEditEventPage() {
                       onBlur={() => markTouched('回答期限')}
                     />
                   </Field>
-                  <Field label="自分の回答（タップで切り替え）">
-                    <div className="space-y-1.5">
-                      {candidateDates.map((d, i) => (
-                        <div key={d} className="flex items-center gap-3">
-                          <span className="w-40 shrink-0 text-sm text-ds-text">
-                            {formatCandidateDateLong(d)}
-                          </span>
+                  <Field label="自分の回答" hint="タップで「未 → ○ → △ → ×」を切り替え">
+                    {candidateDates.length === 0 ? (
+                      <p className="text-xs text-ds-text-muted">候補日を選ぶと回答できます</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {candidateDates.map((d, i) => (
                           <button
+                            key={d}
                             type="button"
                             aria-label={`${formatCandidateDateLong(d)}：現在${markSymbol(marks[i] ?? '') || '未回答'}。タップで変更`}
                             onClick={() => toggleMark(i)}
-                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-ds-md border-[0.5px] border-ds-border bg-ds-surface text-base font-bold transition-colors hover:bg-ds-surface-hover"
+                            className="flex h-11 items-center gap-2 rounded-ds-md border-[0.5px] border-ds-border bg-ds-surface px-3 transition-colors hover:bg-ds-surface-hover"
                           >
-                            <span className={markTextClass(marks[i] ?? '')}>
+                            <span className="text-xs text-ds-text-muted">
+                              {formatCandidateDate(d)}
+                            </span>
+                            <span
+                              className={cn('text-base font-bold', markTextClass(marks[i] ?? ''))}
+                            >
                               {markSymbol(marks[i] ?? '') || '・'}
                             </span>
                           </button>
-                        </div>
-                      ))}
-                    </div>
+                        ))}
+                      </div>
+                    )}
                   </Field>
                 </>
-              )}
-            </>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field label="予定日" error={fieldError('予定日')}>
-                <Input
-                  type="datetime-local"
-                  value={eventDate}
-                  onChange={(e) => setEventDate(e.target.value)}
-                  onBlur={() => markTouched('予定日')}
-                />
-              </Field>
-              <Field label="回答期限" error={fieldError('回答期限')}>
-                <Input
-                  type="datetime-local"
-                  value={deadline}
-                  onChange={(e) => setDeadline(e.target.value)}
-                  onBlur={() => markTouched('回答期限')}
-                />
-              </Field>
-            </div>
-          )}
-
-          <Field label="通知タイミング（期限前）">
-            <div className="space-y-3">
-              <div className="flex flex-wrap gap-2">
-                {timingPresets.map((preset) => {
-                  const active = notifTiming.includes(preset.value);
-                  return (
-                    <Button
-                      key={preset.value}
-                      type="button"
-                      variant={active ? 'primary' : 'secondary'}
-                      size="sm"
-                      onClick={() => {
-                        if (active) {
-                          setNotifTiming(notifTiming.filter((v) => v !== preset.value));
-                        } else {
-                          setNotifTiming([...notifTiming, preset.value]);
-                        }
-                      }}
-                    >
-                      {preset.label}
-                    </Button>
-                  );
-                })}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="w-28 sm:w-32">
+              )
+            ) : (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field label="予定日" error={fieldError('予定日')}>
                   <Input
-                    type="number"
-                    min="1"
-                    value={customTiming}
-                    onChange={(e) => setCustomTiming(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        if (e.nativeEvent.isComposing) return;
-                        e.preventDefault();
-                        handleAddCustomTiming();
-                      }
-                    }}
-                    placeholder="時間"
-                    className="h-9"
+                    type="datetime-local"
+                    value={eventDate}
+                    onChange={(e) => setEventDate(e.target.value)}
+                    onBlur={() => markTouched('予定日')}
                   />
-                </div>
-                <div className="w-24">
-                  <Select
-                    value={timingUnit}
-                    onChange={(e) => setTimingUnit(e.target.value)}
-                    className="h-9"
-                  >
-                    <option value="1">分前</option>
-                    <option value="60">時間前</option>
-                    <option value="1440">日前</option>
-                    <option value="10080">週間前</option>
-                  </Select>
-                </div>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="md"
-                  className="h-9"
-                  onClick={handleAddCustomTiming}
-                >
-                  追加
-                </Button>
+                </Field>
+                <Field label="回答期限" error={fieldError('回答期限')}>
+                  <Input
+                    type="datetime-local"
+                    value={deadline}
+                    onChange={(e) => setDeadline(e.target.value)}
+                    onBlur={() => markTouched('回答期限')}
+                  />
+                </Field>
               </div>
+            )}
+          </section>
 
-              {notifTiming.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {notifTiming.map((v) => {
-                    const label =
-                      v >= 10080
-                        ? `${v / 10080}週間前`
-                        : v >= 1440
-                          ? `${v / 1440}日前`
-                          : v >= 60
-                            ? `${v / 60}時間前`
-                            : `${v}分前`;
-                    return (
-                      <Chip
-                        key={v}
-                        onClick={() => setNotifTiming(notifTiming.filter((x) => x !== v))}
-                      >
-                        <span>{label}</span>
-                        <span aria-hidden="true">&times;</span>
-                      </Chip>
-                    );
-                  })}
+          <section className="mt-6 border-t-[0.5px] border-ds-border pt-6">
+            <details className="group">
+              <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-bold text-ds-text [&::-webkit-details-marker]:hidden">
+                <span>詳細設定</span>
+                <span
+                  aria-hidden="true"
+                  className="text-ds-text-muted transition-transform group-open:rotate-180"
+                >
+                  ▾
+                </span>
+              </summary>
+              <div className="mt-4 space-y-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <Field label="場所">
+                    <Input
+                      type="text"
+                      value={location}
+                      onChange={(e) => setLocation(e.target.value)}
+                      maxLength={255}
+                    />
+                  </Field>
+                  <Field label="メモ">
+                    <Input
+                      type="text"
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      maxLength={255}
+                    />
+                  </Field>
                 </div>
-              )}
+
+                <Field label="通知タイミング（期限前）">
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap gap-2">
+                      {timingPresets.map((preset) => {
+                        const active = notifTiming.includes(preset.value);
+                        return (
+                          <Button
+                            key={preset.value}
+                            type="button"
+                            variant={active ? 'primary' : 'secondary'}
+                            size="sm"
+                            onClick={() => {
+                              if (active) {
+                                setNotifTiming(notifTiming.filter((v) => v !== preset.value));
+                              } else {
+                                setNotifTiming([...notifTiming, preset.value]);
+                              }
+                            }}
+                          >
+                            {preset.label}
+                          </Button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="w-28 sm:w-32">
+                        <Input
+                          type="number"
+                          min="1"
+                          value={customTiming}
+                          onChange={(e) => setCustomTiming(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              if (e.nativeEvent.isComposing) return;
+                              e.preventDefault();
+                              handleAddCustomTiming();
+                            }
+                          }}
+                          placeholder="時間"
+                          className="h-9"
+                        />
+                      </div>
+                      <div className="w-24">
+                        <Select
+                          value={timingUnit}
+                          onChange={(e) => setTimingUnit(e.target.value)}
+                          className="h-9"
+                        >
+                          <option value="1">分前</option>
+                          <option value="60">時間前</option>
+                          <option value="1440">日前</option>
+                          <option value="10080">週間前</option>
+                        </Select>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="md"
+                        className="h-9"
+                        onClick={handleAddCustomTiming}
+                      >
+                        追加
+                      </Button>
+                    </div>
+
+                    {notifTiming.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {notifTiming.map((v) => {
+                          const label =
+                            v >= 10080
+                              ? `${v / 10080}週間前`
+                              : v >= 1440
+                                ? `${v / 1440}日前`
+                                : v >= 60
+                                  ? `${v / 60}時間前`
+                                  : `${v}分前`;
+                          return (
+                            <Chip
+                              key={v}
+                              onClick={() => setNotifTiming(notifTiming.filter((x) => x !== v))}
+                            >
+                              <span>{label}</span>
+                              <span aria-hidden="true">&times;</span>
+                            </Chip>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </Field>
+
+                <Switch
+                  checked={linkOnly}
+                  onChange={setLinkOnly}
+                  label="リンクでのみ公開する"
+                  description="オンにすると募集中一覧に表示されず、リンクを知っている人のみ参加できます"
+                />
+
+                {isEdit && (
+                  <Field label="ステータス">
+                    <Tabs
+                      items={statusTabs}
+                      value={status}
+                      onChange={setStatus}
+                      variant="segmented"
+                    />
+                  </Field>
+                )}
+              </div>
+            </details>
+          </section>
+
+          {error && (
+            <div className="mt-6">
+              <Info tone="danger">{error}</Info>
             </div>
-          </Field>
-
-          <div className="border-t-[0.5px] border-ds-border pt-3">
-            <Switch
-              checked={linkOnly}
-              onChange={setLinkOnly}
-              label="リンクでのみ公開する"
-              description="オンにすると募集中一覧に表示されず、リンクを知っている人のみ参加できます"
-            />
-          </div>
-
-          {isEdit && (
-            <Field label="ステータス">
-              <Tabs items={statusTabs} value={status} onChange={setStatus} variant="segmented" />
-            </Field>
           )}
+        </Panel>
 
-          {error && <Info tone="danger">{error}</Info>}
-
-          <div className="flex gap-2 pt-3">
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={loading || limitReached || (submitted && !validation.valid)}
-            >
-              {loading ? '保存中...' : '保存'}
-            </Button>
-            <Button type="button" variant="secondary" onClick={() => navigate(-1)}>
-              キャンセル
-            </Button>
-          </div>
-        </form>
-      </Panel>
+        <div className="sticky bottom-[var(--ds-min-bottom-spacing-mobile)] z-20 -mx-3 flex gap-2 border-t-[0.5px] border-ds-border bg-ds-bg px-3 py-3 min-[501px]:bottom-0 sm:-mx-4 sm:px-4">
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={loading || limitReached || (submitted && !validation.valid)}
+          >
+            {loading ? '保存中...' : '保存'}
+          </Button>
+          <Button type="button" variant="secondary" onClick={() => navigate(-1)}>
+            キャンセル
+          </Button>
+        </div>
+      </form>
     </PageContainer>
   );
 }
