@@ -272,3 +272,26 @@ describe('range across calendar boundaries', () => {
     ]);
   });
 });
+
+describe('DST-crossing ranges', () => {
+  it('generates every calendar day across a spring-forward date', () => {
+    expect(generateCandidateDates('2026-03-07', '2026-03-09')).toEqual([
+      '2026-03-07',
+      '2026-03-08',
+      '2026-03-09',
+    ]);
+  });
+
+  it('generates every calendar day across a fall-back date', () => {
+    expect(generateCandidateDates('2026-10-31', '2026-11-02')).toEqual([
+      '2026-10-31',
+      '2026-11-01',
+      '2026-11-02',
+    ]);
+  });
+
+  it('counts inclusive days correctly across DST transitions', () => {
+    expect(countDaysInclusive('2026-03-07', '2026-03-09')).toBe(3);
+    expect(countDaysInclusive('2026-10-31', '2026-11-02')).toBe(3);
+  });
+});
