@@ -1,0 +1,241 @@
+import { describe, expect, it } from 'vitest';
+import type { Event } from '@shared/types';
+import {
+  computeBestDates,
+  countDaysInclusive,
+  effectiveExpiry,
+  generateCandidateDates,
+  getEventStatus,
+  isEventExpired,
+  markSymbol,
+  markTextClass,
+  nextMark,
+  toISODate,
+  todayISODate,
+  tomorrowISODate,
+} from './schedule';
+
+function makeEvent(over: Partial<Event> = {}): Event {
+  return {
+    id: 'e1',
+    creator_id: 'u1',
+    title: 't',
+    description: null,
+    location: null,
+    notes: null,
+    event_date: null,
+    deadline: null,
+    notification_timing: [],
+    status: 'active',
+    link_only: false,
+    schedule_mode: 'normal',
+    candidate_dates: [],
+    finalized_at: null,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+    ...over,
+  };
+}
+
+const PAST = '2000-01-01T00:00:00Z';
+const FUTURE = '2999-01-01T00:00:00Z';
+
+describe('nextMark', () => {
+  it('cycles empty -> o -> t -> x -> empty', () => {
+    expect(nextMark('')).toBe('o');
+    expect(nextMark('o')).toBe('t');
+    expect(nextMark('t')).toBe('x');
+    expect(nextMark('x')).toBe('');
+  });
+});
+
+describe('markSymbol / markTextClass', () => {
+  it('maps marks to symbols', () => {
+    expect(markSymbol('o')).toBe('〇');
+    expect(markSymbol('t')).toBe('△');
+    expect(markSymbol('x')).toBe('×');
+    expect(markSymbol('')).toBe('');
+  });
+
+  it('maps marks to distinct text classes', () => {
+    expect(markTextClass('o')).toBe('text-ds-success-text');
+    expect(markTextClass('t')).toBe('text-ds-warning-text');
+    expect(markTextClass('x')).toBe('text-ds-danger-text');
+    expect(markTextClass('')).toBe('text-ds-text-muted');
+  });
+});
+
+describe('toISODate / today / tomorrow', () => {
+  it('pads to YYYY-MM-DD', () => {
+    expect(toISODate(new Date(2026, 0, 5))).toBe('2026-01-05');
+    expect(toISODate(new Date(2026, 11, 31))).toBe('2026-12-31');
+  });
+
+  it('tomorrow is exactly one day after today', () => {
+    const base = new Date(`${todayISODate()}T00:00:00`);
+    base.setDate(base.getDate() + 1);
+    expect(tomorrowISODate()).toBe(toISODate(base));
+    expect(tomorrowISODate()).not.toBe(todayISODate());
+  });
+});
+
+describe('generateCandidateDates', () => {
+  it('returns inclusive range', () => {
+    expect(generateCandidateDates('2026-12-01', '2026-12-03')).toEqual([
+      '2026-12-01',
+      '2026-12-02',
+      '2026-12-03',
+    ]);
+  });
+
+  it('caps generation at seven days', () => {
+    const out = generateCandidateDates('2026-12-01', '2026-12-31');
+    expect(out).toHaveLength(7);
+    expect(out[0]).toBe('2026-12-01');
+    expect(out[6]).toBe('2026-12-07');
+  });
+
+  it('returns empty for invalid or reversed ranges', () => {
+    expect(generateCandidateDates('2026-12-05', '2026-12-01')).toEqual([]);
+    expect(generateCandidateDates('', '2026-12-01')).toEqual([]);
+    expect(generateCandidateDates('2026-12-01', 'not-a-date')).toEqual([]);
+  });
+});
+
+describe('countDaysInclusive', () => {
+  it('counts inclusive days', () => {
+    expect(countDaysInclusive('2026-12-01', '2026-12-01')).toBe(1);
+    expect(countDaysInclusive('2026-12-01', '2026-12-07')).toBe(7);
+  });
+
+  it('returns 0 for reversed or invalid', () => {
+    expect(countDaysInclusive('2026-12-07', '2026-12-01')).toBe(0);
+    expect(countDaysInclusive('bad', '2026-12-01')).toBe(0);
+  });
+});
+
+describe('effectiveExpiry', () => {
+  it('uses deadline, else event_date, for normal events', () => {
+    expect(effectiveExpiry(makeEvent({ deadline: FUTURE, event_date: PAST }))).toBe(FUTURE);
+    expect(effectiveExpiry(makeEvent({ deadline: null, event_date: PAST }))).toBe(PAST);
+    expect(effectiveExpiry(makeEvent())).toBeNull();
+  });
+
+  it('never expires an unfinalized ambiguous event', () => {
+    expect(
+      effectiveExpiry(
+        makeEvent({ schedule_mode: 'ambiguous', deadline: PAST, finalized_at: null }),
+      ),
+    ).toBeNull();
+  });
+
+  it('uses finalized event_date for finalized ambiguous events', () => {
+    expect(
+      effectiveExpiry(
+        makeEvent({
+          schedule_mode: 'ambiguous',
+          finalized_at: '2026-12-01T00:00:00Z',
+          event_date: PAST,
+        }),
+      ),
+    ).toBe(PAST);
+  });
+});
+
+describe('isEventExpired', () => {
+  it('is expired for any non-active status', () => {
+    expect(isEventExpired(makeEvent({ status: 'cancelled', deadline: FUTURE }))).toBe(true);
+    expect(isEventExpired(makeEvent({ status: 'completed' }))).toBe(true);
+  });
+
+  it('follows the effective expiry for normal events', () => {
+    expect(isEventExpired(makeEvent({ deadline: PAST }))).toBe(true);
+    expect(isEventExpired(makeEvent({ deadline: FUTURE }))).toBe(false);
+  });
+
+  it('never expires unfinalized ambiguous even with past deadline', () => {
+    expect(
+      isEventExpired(makeEvent({ schedule_mode: 'ambiguous', deadline: PAST, finalized_at: null })),
+    ).toBe(false);
+  });
+
+  it('uses event_date for finalized ambiguous', () => {
+    expect(
+      isEventExpired(
+        makeEvent({
+          schedule_mode: 'ambiguous',
+          finalized_at: '2026-12-01T00:00:00Z',
+          event_date: PAST,
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isEventExpired(
+        makeEvent({
+          schedule_mode: 'ambiguous',
+          finalized_at: '2026-12-01T00:00:00Z',
+          event_date: FUTURE,
+        }),
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('getEventStatus', () => {
+  it('prioritizes cancelled/completed', () => {
+    expect(getEventStatus(makeEvent({ status: 'cancelled' })).label).toBe('中止');
+    expect(getEventStatus(makeEvent({ status: 'completed' })).label).toBe('終了');
+  });
+
+  it('labels finalized ambiguous as 開催予定/終了 by event_date', () => {
+    expect(
+      getEventStatus(
+        makeEvent({
+          schedule_mode: 'ambiguous',
+          finalized_at: '2026-12-01T00:00:00Z',
+          event_date: FUTURE,
+        }),
+      ).label,
+    ).toBe('開催予定');
+    expect(
+      getEventStatus(
+        makeEvent({
+          schedule_mode: 'ambiguous',
+          finalized_at: '2026-12-01T00:00:00Z',
+          event_date: PAST,
+        }),
+      ).label,
+    ).toBe('終了');
+  });
+
+  it('unfinalized ambiguous past-deadline stays 募集中 (not 期限切れ)', () => {
+    expect(
+      getEventStatus(makeEvent({ schedule_mode: 'ambiguous', deadline: PAST, finalized_at: null }))
+        .label,
+    ).toBe('募集中');
+  });
+
+  it('normal events are 期限切れ after expiry, 募集中 otherwise', () => {
+    expect(getEventStatus(makeEvent({ deadline: PAST })).label).toBe('期限切れ');
+    expect(getEventStatus(makeEvent({ deadline: FUTURE })).label).toBe('募集中');
+  });
+});
+
+describe('computeBestDates', () => {
+  const dates = ['2026-12-01', '2026-12-02', '2026-12-03'];
+
+  it('uses o=1, t=0.5, x=0 and highlights the max (ties included)', () => {
+    expect([...computeBestDates(dates, [['o', 't', 'x']])]).toEqual(['2026-12-01']);
+    expect([...computeBestDates(dates, [['o', 'o', 'x']])]).toEqual(['2026-12-01', '2026-12-02']);
+    expect([...computeBestDates(dates, [['t', 't', 't']])]).toEqual(dates);
+  });
+
+  it('returns empty set when max score is zero', () => {
+    expect(computeBestDates(dates, [['x', '', 'x']]).size).toBe(0);
+    expect(computeBestDates(dates, []).size).toBe(0);
+  });
+
+  it('ignores indices beyond a short marks row', () => {
+    expect([...computeBestDates(['2026-12-01', '2026-12-02'], [['o']])]).toEqual(['2026-12-01']);
+  });
+});
