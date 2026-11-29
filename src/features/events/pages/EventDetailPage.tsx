@@ -28,6 +28,7 @@ import {
 } from '@design-system/index';
 import { ScheduleAvailabilityTable } from '../components/ScheduleAvailabilityTable';
 import { FinalizeDialog } from '../components/FinalizeDialog';
+import { containsHttpUrl, mapsSearchUrl, toExternalUrl } from '../lib/links';
 import {
   formatCandidateDateLong,
   formatDateOnly,
@@ -36,25 +37,6 @@ import {
   nextMark,
   todayISODate,
 } from '../lib/schedule';
-
-function toExternalUrl(value: string): string | null {
-  const v = value.trim();
-  if (!/^https?:\/\//i.test(v)) return null;
-  try {
-    const u = new URL(v);
-    return u.protocol === 'http:' || u.protocol === 'https:' ? u.toString() : null;
-  } catch {
-    return null;
-  }
-}
-
-function mapsSearchUrl(location: string): string {
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location.trim())}`;
-}
-
-function containsHttpUrl(value: string): boolean {
-  return /https?:\/\/\S+/i.test(value);
-}
 
 function getParticipantStatus(status: string): { label: string; tone: BadgeTone } {
   if (status === 'attending') return { label: '参加', tone: 'success' };
