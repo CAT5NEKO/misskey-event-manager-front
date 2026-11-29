@@ -14,7 +14,7 @@ import {
   Spinner,
   Tabs,
 } from '@design-system/index';
-import { getEventStatus } from '../lib/schedule';
+import { formatDateOnly, getEventStatus } from '../lib/schedule';
 
 const filterTabs = [
   { value: 'active', label: '募集中' },
@@ -141,7 +141,14 @@ export function HomePage() {
                       )}
                       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ds-text-muted">
                         {event.deadline && <span>期限: {formatDate(event.deadline)}</span>}
-                        {event.event_date && <span>予定日: {formatDate(event.event_date)}</span>}
+                        {event.event_date && (
+                          <span>
+                            予定日:{' '}
+                            {event.schedule_mode === 'ambiguous' && event.finalized_at
+                              ? formatDateOnly(event.event_date)
+                              : formatDate(event.event_date)}
+                          </span>
+                        )}
                       </div>
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1.5">

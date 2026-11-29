@@ -122,9 +122,11 @@ export function isEventExpired(event: Event): boolean {
 export function getEventStatus(event: Event): { label: string; tone: BadgeTone } {
   if (event.status === 'cancelled') return { label: '中止', tone: 'danger' };
   if (event.status === 'completed') return { label: '終了', tone: 'neutral' };
-  if (isEventExpired(event)) return { label: '期限切れ', tone: 'warning' };
   if (event.schedule_mode === 'ambiguous' && event.finalized_at) {
-    return { label: '開催予定', tone: 'info' };
+    return isEventExpired(event)
+      ? { label: '終了', tone: 'neutral' }
+      : { label: '開催予定', tone: 'info' };
   }
+  if (isEventExpired(event)) return { label: '期限切れ', tone: 'warning' };
   return { label: '募集中', tone: 'neutral' };
 }
