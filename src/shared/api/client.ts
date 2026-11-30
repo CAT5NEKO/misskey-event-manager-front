@@ -1,5 +1,10 @@
 const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/+$/, '');
 
+export function eventOGPImageUrl(id: string, version?: string | number): string {
+  const suffix = version !== undefined ? `?v=${version}` : '';
+  return `${API_BASE}/api/ogp/events/${id}/image${suffix}`;
+}
+
 interface Session {
   userId: string;
   jwt: string;
@@ -249,8 +254,9 @@ export async function api<T = unknown>(path: string, options: RequestInit = {}):
     token = getCurrentAccessToken();
   }
 
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+    ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
     ...(options.headers as Record<string, string>),
   };
 

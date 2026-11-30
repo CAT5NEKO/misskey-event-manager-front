@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { api } from '@shared/api/client';
+import { api, eventOGPImageUrl } from '@shared/api/client';
 import type {
   AvailabilityMark,
   CreateEventInput,
@@ -82,6 +82,11 @@ export function CreateEditEventPage() {
   const [touchedFields, setTouchedFields] = useState<Record<string, boolean>>({});
   const [submitted, setSubmitted] = useState(false);
   const [limitInfo, setLimitInfo] = useState<EventLimitInfo | null>(null);
+  const [ogpHasImage, setOgpHasImage] = useState(false);
+  const [ogpVersion, setOgpVersion] = useState(0);
+  const [ogpUploading, setOgpUploading] = useState(false);
+  const [ogpError, setOgpError] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const mountedRef = useRef(true);
 
   const candidateDates = useMemo(() => {
@@ -115,6 +120,7 @@ export function CreateEditEventPage() {
           setNotifTiming(e.notification_timing ?? []);
           setStatus(e.status);
           setLinkOnly(e.link_only ?? false);
+          setOgpHasImage(Boolean(e.has_ogp_image));
           setScheduleMode(e.schedule_mode ?? 'normal');
           const cd = e.candidate_dates ?? [];
           if (cd.length > 0) {
@@ -211,6 +217,44 @@ export function CreateEditEventPage() {
     const date = candidateDates[index];
     if (!date) return;
     setMarksByDate((prev) => ({ ...prev, [date]: nextMark(prev[date] ?? '') }));
+  };
+
+  const handleImageChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !id) return;
+    if (file.type !== 'image/jpeg' && file.type !== 'image/png') {
+      setOgpError('JPGまたはPNGのみアップロードできます');
+      return;
+    }
+    setOgpUploading(true);
+    setOgpError('');
+    try {
+      const form = new FormData();
+      form.append('image', file);
+      await api(`/events/${id}/image`, { method: 'POST', body: form });
+      setOgpHasImage(true);
+      setOgpVersion((v) => v + 1);
+    } catch (err) {
+      setOgpError(err instanceof Error ? err.message : '画像のアップロードに失敗しました');
+    } finally {
+      setOgpUploading(false);
+    }
+  };
+
+  const handleImageDelete = async () => {
+    if (!id) return;
+    setOgpUploading(true);
+    setOgpError('');
+    try {
+      await api(`/events/${id}/image`, { method: 'DELETE' });
+      setOgpHasImage(false);
+      setOgpVersion((v) => v + 1);
+    } catch (err) {
+      setOgpError(err instanceof Error ? err.message : '画像の削除に失敗しました');
+    } finally {
+      setOgpUploading(false);
+    }
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -329,6 +373,52 @@ export function CreateEditEventPage() {
               />
             </Field>
           </section>
+
+          {isEdit && id && (
+            <section className="mt-6 space-y-4 border-t-[0.5px] border-ds-border pt-6">
+              <h2 className="text-sm font-bold text-ds-text">OGP画像</h2>
+              <Field hint="JPG/PNGのみ。大きい画像は1200×630に縮小・圧縮されます（任意）">
+                {ogpHasImage ? (
+                  <div className="space-y-3">
+                    <img
+                      src={eventOGPImageUrl(id, ogpVersion)}
+                      alt="OGP画像プレビュー"
+                      className="max-w-full h-auto rounded-ds-md border-[0.5px] border-ds-border"
+                    />
+                    <Button
+                      type="button"
+                      variant="danger-ghost"
+                      size="sm"
+                      disabled={ogpUploading}
+                      onClick={handleImageDelete}
+                    >
+                      {ogpUploading ? '削除中...' : '画像を削除'}
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png"
+                      className="hidden"
+                      onChange={handleImageChange}
+                    />
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={ogpUploading}
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      {ogpUploading ? 'アップロード中...' : '画像を追加'}
+                    </Button>
+                  </div>
+                )}
+              </Field>
+              {ogpError && <p className="text-xs text-ds-danger-text">{ogpError}</p>}
+            </section>
+          )}
 
           <section className="mt-6 space-y-4 border-t-[0.5px] border-ds-border pt-6">
             <h2 className="text-sm font-bold text-ds-text">日程</h2>

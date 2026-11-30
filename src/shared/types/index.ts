@@ -37,6 +37,7 @@ export interface Event {
   link_only: boolean;
   schedule_mode: ScheduleMode;
   candidate_dates: string[];
+  has_ogp_image?: boolean;
   finalized_at: string | null;
   created_at: string;
   updated_at: string;

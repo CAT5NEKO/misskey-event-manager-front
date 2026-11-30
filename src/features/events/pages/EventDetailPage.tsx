@@ -10,7 +10,7 @@ import {
   IconShare,
   IconTrash,
 } from '@tabler/icons-react';
-import { api } from '@shared/api/client';
+import { api, eventOGPImageUrl } from '@shared/api/client';
 import { useAuth } from '@features/auth/hooks/useAuth';
 import type { AvailabilityMark, Event } from '@shared/types';
 import {
@@ -353,6 +353,16 @@ export function EventDetailPage() {
             )}
           </div>
         </div>
+
+        {event.has_ogp_image && (
+          <div className="mt-4">
+            <img
+              src={eventOGPImageUrl(event.id, event.updated_at)}
+              alt="OGP画像"
+              className="max-w-full h-auto rounded-ds-md border-[0.5px] border-ds-border"
+            />
+          </div>
+        )}
 
         <dl className="mt-6 space-y-4 border-t-[0.5px] border-ds-border pt-4">
           {locationText && (
