@@ -26,6 +26,7 @@ import {
 } from '@design-system/index';
 import { cn } from '@design-system/lib/cn';
 import { DateTimeField } from '../components/DateTimeField';
+import { createEventWithImage } from '../lib/eventApi';
 import {
   countDaysInclusive,
   formatCandidateDate,
@@ -86,6 +87,8 @@ export function CreateEditEventPage() {
   const [ogpVersion, setOgpVersion] = useState(0);
   const [ogpUploading, setOgpUploading] = useState(false);
   const [ogpError, setOgpError] = useState('');
+  const [ogpFile, setOgpFile] = useState<File | null>(null);
+  const [ogpPreviewUrl, setOgpPreviewUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mountedRef = useRef(true);
 
@@ -102,6 +105,13 @@ export function CreateEditEventPage() {
   const marks = useMemo(
     () => candidateDates.map((d) => marksByDate[d] ?? '') as AvailabilityMark[],
     [candidateDates, marksByDate],
+  );
+
+  useEffect(
+    () => () => {
+      if (ogpPreviewUrl) URL.revokeObjectURL(ogpPreviewUrl);
+    },
+    [ogpPreviewUrl],
   );
 
   useEffect(() => {
@@ -219,26 +229,36 @@ export function CreateEditEventPage() {
     setMarksByDate((prev) => ({ ...prev, [date]: nextMark(prev[date] ?? '') }));
   };
 
-  const handleImageChange = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file || !id) return;
-    if (file.type !== 'image/jpeg' && file.type !== 'image/png') {
-      setOgpError('JPGまたはPNGのみアップロードできます');
-      return;
-    }
+  const uploadImageToEvent = async (eventId: string, file: File) => {
     setOgpUploading(true);
     setOgpError('');
     try {
       const form = new FormData();
       form.append('image', file);
-      await api(`/events/${id}/image`, { method: 'POST', body: form });
+      await api(`/events/${eventId}/image`, { method: 'POST', body: form });
       setOgpHasImage(true);
       setOgpVersion((v) => v + 1);
     } catch (err) {
       setOgpError(err instanceof Error ? err.message : '画像のアップロードに失敗しました');
     } finally {
       setOgpUploading(false);
+    }
+  };
+
+  const handleFileSelect = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.type !== 'image/jpeg' && file.type !== 'image/png') {
+      setOgpError('JPGまたはPNGのみアップロードできます');
+      return;
+    }
+    setOgpError('');
+    if (isEdit && id) {
+      void uploadImageToEvent(id, file);
+    } else {
+      setOgpFile(file);
+      setOgpPreviewUrl(URL.createObjectURL(file));
     }
   };
 
@@ -255,6 +275,11 @@ export function CreateEditEventPage() {
     } finally {
       setOgpUploading(false);
     }
+  };
+
+  const handleImageRemove = () => {
+    setOgpFile(null);
+    setOgpPreviewUrl(null);
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -309,7 +334,11 @@ export function CreateEditEventPage() {
         } else {
           payload.event_date = eventDate ? new Date(eventDate).toISOString() : undefined;
         }
-        await api('/events', { method: 'POST', body: JSON.stringify(payload) });
+        const result = await createEventWithImage(payload, ogpFile);
+        if (result.imageFailed) {
+          navigate(`/events/${result.event.id}/edit`);
+          return;
+        }
       }
       navigate(isEdit ? `/events/${id}` : '/');
     } catch (err) {
@@ -374,51 +403,79 @@ export function CreateEditEventPage() {
             </Field>
           </section>
 
-          {isEdit && id && (
-            <section className="mt-6 space-y-4 border-t-[0.5px] border-ds-border pt-6">
-              <h2 className="text-sm font-bold text-ds-text">OGP画像</h2>
-              <Field hint="JPG/PNGのみ。大きい画像は1200×630に縮小・圧縮されます（任意）">
-                {ogpHasImage ? (
-                  <div className="space-y-3">
-                    <img
-                      src={eventOGPImageUrl(id, ogpVersion)}
-                      alt="OGP画像プレビュー"
-                      className="max-w-full h-auto rounded-ds-md border-[0.5px] border-ds-border"
-                    />
-                    <Button
-                      type="button"
-                      variant="danger-ghost"
-                      size="sm"
-                      disabled={ogpUploading}
-                      onClick={handleImageDelete}
-                    >
-                      {ogpUploading ? '削除中...' : '画像を削除'}
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/jpeg,image/png"
-                      className="hidden"
-                      onChange={handleImageChange}
-                    />
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={ogpUploading}
-                      onClick={() => fileInputRef.current?.click()}
-                    >
-                      {ogpUploading ? 'アップロード中...' : '画像を追加'}
-                    </Button>
-                  </div>
-                )}
-              </Field>
-              {ogpError && <p className="text-xs text-ds-danger-text">{ogpError}</p>}
-            </section>
-          )}
+          <section className="mt-6 space-y-4 border-t-[0.5px] border-ds-border pt-6">
+            <h2 className="text-sm font-bold text-ds-text">OGP画像</h2>
+            <Field hint="JPG/PNGのみ。大きい画像は1200×630に縮小・圧縮されます（任意）">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png"
+                className="hidden"
+                onChange={handleFileSelect}
+              />
+              {isEdit && ogpHasImage && (
+                <div className="space-y-3">
+                  <img
+                    src={eventOGPImageUrl(id!, ogpVersion)}
+                    alt="OGP画像プレビュー"
+                    className="max-w-full h-auto rounded-ds-md border-[0.5px] border-ds-border"
+                  />
+                  <Button
+                    type="button"
+                    variant="danger-ghost"
+                    size="sm"
+                    disabled={ogpUploading}
+                    onClick={handleImageDelete}
+                  >
+                    {ogpUploading ? '削除中...' : '画像を削除'}
+                  </Button>
+                </div>
+              )}
+              {isEdit && !ogpHasImage && (
+                <div className="space-y-3">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={ogpUploading}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    {ogpUploading ? 'アップロード中...' : '画像を追加'}
+                  </Button>
+                </div>
+              )}
+              {!isEdit && ogpFile && (
+                <div className="space-y-3">
+                  <img
+                    src={ogpPreviewUrl ?? ''}
+                    alt="OGP画像プレビュー"
+                    className="max-w-full h-auto rounded-ds-md border-[0.5px] border-ds-border"
+                  />
+                  <Button
+                    type="button"
+                    variant="danger-ghost"
+                    size="sm"
+                    onClick={handleImageRemove}
+                  >
+                    画像を削除
+                  </Button>
+                </div>
+              )}
+              {!isEdit && !ogpFile && (
+                <div className="space-y-3">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    画像を追加
+                  </Button>
+                </div>
+              )}
+            </Field>
+            {ogpError && <p className="text-xs text-ds-danger-text">{ogpError}</p>}
+          </section>
 
           <section className="mt-6 space-y-4 border-t-[0.5px] border-ds-border pt-6">
             <h2 className="text-sm font-bold text-ds-text">日程</h2>
