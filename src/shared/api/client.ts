@@ -1,4 +1,6 @@
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/+$/, '');
+const API_BASE = (
+  import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:8080' : '')
+).replace(/\/+$/, '');
 
 export function eventOGPImageUrl(id: string, version?: string | number): string {
   const suffix = version !== undefined ? `?v=${version}` : '';
