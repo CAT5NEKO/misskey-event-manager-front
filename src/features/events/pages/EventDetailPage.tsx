@@ -30,9 +30,11 @@ import { ScheduleAvailabilityTable } from '../components/ScheduleAvailabilityTab
 import { FinalizeDialog } from '../components/FinalizeDialog';
 import { containsHttpUrl, mapsSearchUrl, toExternalUrl } from '../lib/links';
 import {
+  formatCandidateDate,
   formatCandidateDateLong,
   formatDateOnly,
   getEventStatus,
+  groupCandidateDatesByMonth,
   isEventExpired,
   nextMark,
   todayISODate,
@@ -403,8 +405,23 @@ export function EventDetailPage() {
           {isSurvey && candidateDates.length > 0 && (
             <div>
               <dt className="text-xs font-medium text-ds-text-muted">候補日</dt>
-              <dd className="mt-0.5 text-sm text-ds-text">
-                {candidateDates.map(formatCandidateDateLong).join('、')}
+              <dd className="mt-1 space-y-2 text-sm text-ds-text">
+                {groupCandidateDatesByMonth(candidateDates).map((group) => (
+                  <div key={group.key}>
+                    <p className="text-[11px] font-medium text-ds-text-muted">{group.label}</p>
+                    <div className="mt-1 flex flex-wrap gap-1.5">
+                      {group.dates.map((d) => (
+                        <span
+                          key={d}
+                          title={formatCandidateDateLong(d)}
+                          className="rounded-ds-full border-[0.5px] border-ds-border bg-ds-surface px-2 py-0.5 text-xs text-ds-text"
+                        >
+                          {formatCandidateDate(d)}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </dd>
             </div>
           )}
