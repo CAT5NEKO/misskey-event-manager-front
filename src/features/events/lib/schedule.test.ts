@@ -1,17 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import type { Event } from '@shared/types';
 import {
+  candidateDatesEqual,
   computeBestDates,
-  countDaysInclusive,
+  earliestCandidateDate,
   effectiveExpiry,
   formatCandidateDate,
+  formatCandidateDateLong,
   formatDateOnly,
   generateCandidateDates,
   getEventStatus,
+  groupCandidateDatesByMonth,
   isEventExpired,
   markSymbol,
   markTextClass,
+  mergeCandidateDates,
   nextMark,
+  removeCandidateDate,
+  sortCandidateDates,
   toISODate,
   todayISODate,
   tomorrowISODate,
@@ -90,10 +96,16 @@ describe('generateCandidateDates', () => {
     ]);
   });
 
-  it('caps generation at seven days', () => {
+  it('does not cap a long range by default', () => {
     const out = generateCandidateDates('2026-12-01', '2026-12-31');
-    expect(out).toHaveLength(7);
+    expect(out).toHaveLength(31);
     expect(out[0]).toBe('2026-12-01');
+    expect(out[30]).toBe('2026-12-31');
+  });
+
+  it('still supports an explicit cap', () => {
+    const out = generateCandidateDates('2026-12-01', '2026-12-31', 7);
+    expect(out).toHaveLength(7);
     expect(out[6]).toBe('2026-12-07');
   });
 
@@ -104,15 +116,40 @@ describe('generateCandidateDates', () => {
   });
 });
 
-describe('countDaysInclusive', () => {
-  it('counts inclusive days', () => {
-    expect(countDaysInclusive('2026-12-01', '2026-12-01')).toBe(1);
-    expect(countDaysInclusive('2026-12-01', '2026-12-07')).toBe(7);
+describe('candidate date set helpers', () => {
+  it('sorts and deduplicates', () => {
+    expect(sortCandidateDates(['2027-01-10', '2026-12-20', '2027-01-10'])).toEqual([
+      '2026-12-20',
+      '2027-01-10',
+    ]);
   });
 
-  it('returns 0 for reversed or invalid', () => {
-    expect(countDaysInclusive('2026-12-07', '2026-12-01')).toBe(0);
-    expect(countDaysInclusive('bad', '2026-12-01')).toBe(0);
+  it('merges without losing existing dates', () => {
+    expect(mergeCandidateDates(['2026-12-20'], ['2026-12-20', '2026-12-27', '2027-01-10'])).toEqual(
+      ['2026-12-20', '2026-12-27', '2027-01-10'],
+    );
+  });
+
+  it('removes a date', () => {
+    expect(removeCandidateDate(['2026-12-20', '2026-12-27'], '2026-12-20')).toEqual(['2026-12-27']);
+  });
+
+  it('finds the earliest date regardless of order', () => {
+    expect(earliestCandidateDate(['2027-01-10', '2026-12-20'])).toBe('2026-12-20');
+    expect(earliestCandidateDate([])).toBeNull();
+  });
+
+  it('compares candidate dates', () => {
+    expect(candidateDatesEqual(['a', 'b'], ['a', 'b'])).toBe(true);
+    expect(candidateDatesEqual(['a', 'b'], ['b', 'a'])).toBe(false);
+    expect(candidateDatesEqual(['a'], ['a', 'b'])).toBe(false);
+  });
+
+  it('groups by month in ascending order', () => {
+    expect(groupCandidateDatesByMonth(['2027-01-10', '2026-12-27', '2026-12-20'])).toEqual([
+      { key: '2026-12', label: '2026年12月', dates: ['2026-12-20', '2026-12-27'] },
+      { key: '2027-01', label: '2027年1月', dates: ['2027-01-10'] },
+    ]);
   });
 });
 
@@ -248,6 +285,11 @@ describe('date formatting (timezone-stable)', () => {
     expect(formatCandidateDate('2026-01-05')).toBe('1/5(月)');
   });
 
+  it('formats long candidate dates with year and weekday', () => {
+    expect(formatCandidateDateLong('2026-12-03')).toBe('2026年12月3日(木)');
+    expect(formatCandidateDateLong('2027-01-09')).toBe('2027年1月9日(土)');
+  });
+
   it('formats date-only from a timestamp regardless of time/offset', () => {
     expect(formatDateOnly('2026-12-03T23:59:59+09:00')).toBe('2026年12月3日(木)');
     expect(formatDateOnly('2026-12-03T00:00:00Z')).toBe('2026年12月3日(木)');
@@ -260,8 +302,13 @@ describe('date formatting (timezone-stable)', () => {
 });
 
 describe('range across calendar boundaries', () => {
-  it('counts inclusive days across a month boundary', () => {
-    expect(countDaysInclusive('2026-01-30', '2026-02-02')).toBe(4);
+  it('generates candidate dates across a month boundary', () => {
+    expect(generateCandidateDates('2026-01-30', '2026-02-02')).toEqual([
+      '2026-01-30',
+      '2026-01-31',
+      '2026-02-01',
+      '2026-02-02',
+    ]);
   });
 
   it('generates candidate dates across a year boundary', () => {
@@ -288,10 +335,5 @@ describe('DST-crossing ranges', () => {
       '2026-11-01',
       '2026-11-02',
     ]);
-  });
-
-  it('counts inclusive days correctly across DST transitions', () => {
-    expect(countDaysInclusive('2026-03-07', '2026-03-09')).toBe(3);
-    expect(countDaysInclusive('2026-10-31', '2026-11-02')).toBe(3);
   });
 });

@@ -83,26 +83,65 @@ export function computeBestDates(
   return set;
 }
 
-export function generateCandidateDates(start: string, end: string, maxDays = 7): string[] {
+export function generateCandidateDates(start: string, end: string, maxDays?: number): string[] {
   const startD = parseDate(start);
   const endD = parseDate(end);
   if (!startD || !endD) return [];
   const out: string[] = [];
   const cursor = new Date(startD);
-  while (cursor.getTime() <= endD.getTime() && out.length < maxDays) {
+  while (cursor.getTime() <= endD.getTime()) {
+    if (maxDays !== undefined && out.length >= maxDays) break;
     out.push(toISODate(cursor));
     cursor.setDate(cursor.getDate() + 1);
   }
   return out;
 }
 
-export function countDaysInclusive(start: string, end: string): number {
-  const startD = parseDate(start);
-  const endD = parseDate(end);
-  if (!startD || !endD) return 0;
-  const diff = Math.round((endD.getTime() - startD.getTime()) / 86400000);
-  if (diff < 0) return 0;
-  return diff + 1;
+export const MAX_CANDIDATE_DATES = 31;
+
+export function sortCandidateDates(dates: string[]): string[] {
+  return Array.from(new Set(dates.filter(Boolean))).sort();
+}
+
+export function mergeCandidateDates(current: string[], additions: string[]): string[] {
+  return sortCandidateDates([...current, ...additions]);
+}
+
+export function removeCandidateDate(current: string[], date: string): string[] {
+  return current.filter((d) => d !== date);
+}
+
+export function earliestCandidateDate(dates: string[]): string | null {
+  const sorted = sortCandidateDates(dates);
+  return sorted[0] ?? null;
+}
+
+export function candidateDatesEqual(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((d, i) => d === b[i]);
+}
+
+export interface CandidateMonthGroup {
+  key: string;
+  label: string;
+  dates: string[];
+}
+
+export function groupCandidateDatesByMonth(dates: string[]): CandidateMonthGroup[] {
+  const groups = new Map<string, string[]>();
+  for (const d of sortCandidateDates(dates)) {
+    const key = d.slice(0, 7);
+    const list = groups.get(key) ?? [];
+    list.push(d);
+    groups.set(key, list);
+  }
+  return Array.from(groups.entries()).map(([key, list]) => {
+    const [year, month] = key.split('-');
+    return {
+      key,
+      label: `${Number(year)}年${Number(month)}月`,
+      dates: list,
+    };
+  });
 }
 
 export function effectiveExpiry(event: Event): string | null {
