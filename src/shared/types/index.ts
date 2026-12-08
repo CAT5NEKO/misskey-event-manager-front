@@ -119,6 +119,8 @@ export interface UpdateEventInput {
   notification_timing?: number[];
   status?: string;
   link_only?: boolean;
+  candidate_dates?: string[];
+  marks?: AvailabilityMark[];
 }
 
 export interface JoinEventInput {
