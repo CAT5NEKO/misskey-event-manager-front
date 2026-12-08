@@ -46,7 +46,7 @@ export function FinalizeDialog({ dates, busy, onClose, onConfirm }: FinalizeDial
         {dates.length === 0 ? (
           <p className="mt-4 text-sm text-ds-text-muted">確定できる日程がありません。</p>
         ) : (
-          <div className="mt-4 space-y-2">
+          <div className="mt-4 max-h-[60vh] space-y-2 overflow-y-auto pr-1">
             {dates.map((d) => (
               <button
                 key={d}
