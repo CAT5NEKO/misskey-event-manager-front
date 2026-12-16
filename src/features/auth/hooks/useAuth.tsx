@@ -12,6 +12,7 @@ import {
   isTokenExpiringSoon,
 } from '@shared/api/client';
 import type { User, LoginResponse, CallbackResponse } from '@shared/types';
+import { updateNotifyOnEventDay } from '@features/settings/lib/settingsApi';
 
 interface SessionInfo {
   userId: string;
@@ -34,6 +35,7 @@ interface AuthContextType {
   removeAccount: (index: number) => void;
   logout: () => Promise<void>;
   deleteAccount: () => Promise<void>;
+  updateNotificationSettings: (enabled: boolean) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -214,6 +216,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const updateNotificationSettings = useCallback(async (enabled: boolean) => {
+    const updated = await updateNotifyOnEventDay(enabled);
+    setUser(updated);
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -228,6 +235,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         removeAccount: removeAccountHandler,
         logout,
         deleteAccount,
+        updateNotificationSettings,
       }}
     >
       {children}
