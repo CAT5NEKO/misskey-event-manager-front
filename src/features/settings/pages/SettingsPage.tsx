@@ -9,17 +9,27 @@ import {
   PageContainer,
   PageHeader,
   Panel,
+  Switch,
   useAlert,
   useConfirm,
 } from '@design-system/index';
 
 export function SettingsPage() {
-  const { user, sessions, activeIndex, switchAccount, logout, deleteAccount } = useAuth();
+  const {
+    user,
+    sessions,
+    activeIndex,
+    switchAccount,
+    logout,
+    deleteAccount,
+    updateNotificationSettings,
+  } = useAuth();
   const navigate = useNavigate();
   const confirm = useConfirm();
   const alert = useAlert();
 
   const [deleting, setDeleting] = useState(false);
+  const [savingNotificationSetting, setSavingNotificationSetting] = useState(false);
   const [allowSelfDelete, setAllowSelfDelete] = useState(true);
 
   useEffect(() => {
@@ -31,6 +41,21 @@ export function SettingsPage() {
   const handleLogout = async () => {
     await logout();
     if (sessions.length <= 1) navigate('/login');
+  };
+
+  const handleNotificationSettingChange = async (checked: boolean) => {
+    setSavingNotificationSetting(true);
+    try {
+      await updateNotificationSettings(checked);
+    } catch {
+      await alert({
+        title: 'エラー',
+        message: '通知設定の更新に失敗しました',
+        tone: 'danger',
+      });
+    } finally {
+      setSavingNotificationSetting(false);
+    }
   };
 
   const handleDelete = async () => {
@@ -131,6 +156,20 @@ export function SettingsPage() {
               </div>
             )}
           </dl>
+        </Panel>
+
+        <Panel className="p-5 sm:p-6">
+          <h2 className="text-sm font-bold text-ds-text">通知設定</h2>
+          <div className="mt-3">
+            <Switch
+              id="notify-on-event-day"
+              checked={user.notify_on_event_day}
+              onChange={handleNotificationSettingChange}
+              disabled={savingNotificationSetting}
+              label="開催日当日の通知"
+              description="イベントの開催日当日に一度だけ通知します。デフォルトはオフです。"
+            />
+          </div>
         </Panel>
 
         <div className="space-y-3">
