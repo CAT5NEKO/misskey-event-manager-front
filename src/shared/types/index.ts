@@ -6,6 +6,7 @@ export interface User {
   avatar_url: string | null;
   is_admin: boolean;
   is_active: boolean;
+  notify_on_event_day: boolean;
   last_login_at: string | null;
   created_at: string;
   updated_at: string;
