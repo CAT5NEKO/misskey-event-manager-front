@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@shared/api/client';
-import type { InstanceBlock } from '@shared/types';
+import type { InstanceAllow, InstanceBlock } from '@shared/types';
 import {
   addInstanceAllow,
   addInstanceBlock,
@@ -19,11 +19,24 @@ vi.mock('@shared/api/client', () => ({
 
 const mockedApi = vi.mocked(api);
 
+const allow: InstanceAllow = {
+  id: 'allow-1',
+  host: 'allowed.example',
+  description: null,
+  enabled: true,
+  protected: false,
+  also_in_other_list: true,
+  created_by: 'admin-1',
+  created_at: '2026-12-18T00:00:00Z',
+  updated_at: '2026-12-18T00:00:00Z',
+};
+
 const block: InstanceBlock = {
   id: 'block-1',
   host: 'blocked.example',
   description: 'spam',
   enabled: true,
+  also_in_other_list: false,
   created_by: 'admin-1',
   created_at: '2026-12-18T00:00:00Z',
   updated_at: '2026-12-18T00:00:00Z',
@@ -34,20 +47,11 @@ describe('instanceApi', () => {
     mockedApi.mockReset();
   });
 
-  it('fetches the allowlist', async () => {
-    const allow = {
-      id: 'allow-1',
-      host: 'allowed.example',
-      description: null,
-      enabled: true,
-      protected: false,
-      created_by: 'admin-1',
-      created_at: '2026-12-18T00:00:00Z',
-      updated_at: '2026-12-18T00:00:00Z',
-    };
-    mockedApi.mockResolvedValueOnce([allow]);
-    await expect(fetchInstanceAllowlist()).resolves.toEqual([allow]);
-    expect(mockedApi).toHaveBeenCalledWith('/admin/instances');
+  it('fetches the paginated allowlist', async () => {
+    const response = { instances: [allow], total_count: 31, page: 2, limit: 15 };
+    mockedApi.mockResolvedValueOnce(response);
+    await expect(fetchInstanceAllowlist(2, 15)).resolves.toEqual(response);
+    expect(mockedApi).toHaveBeenCalledWith('/admin/instances?page=2&limit=15');
   });
 
   it('adds and deletes an allowlist instance', async () => {
@@ -78,10 +82,11 @@ describe('instanceApi', () => {
     });
   });
 
-  it('fetches blocked instances', async () => {
-    mockedApi.mockResolvedValueOnce([block]);
-    await expect(fetchInstanceBlocklist()).resolves.toEqual([block]);
-    expect(mockedApi).toHaveBeenCalledWith('/admin/instances/blocklist');
+  it('fetches the paginated blocked instances', async () => {
+    const response = { instances: [block], total_count: 41, page: 3, limit: 20 };
+    mockedApi.mockResolvedValueOnce(response);
+    await expect(fetchInstanceBlocklist(3, 20)).resolves.toEqual(response);
+    expect(mockedApi).toHaveBeenCalledWith('/admin/instances/blocklist?page=3&limit=20');
   });
 
   it('adds a blocked instance', async () => {
