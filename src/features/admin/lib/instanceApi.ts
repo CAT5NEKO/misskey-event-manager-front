@@ -1,8 +1,11 @@
 import { api } from '@shared/api/client';
-import type { InstanceAllow, InstanceBlock, InstanceMode } from '@shared/types';
+import type { InstanceAllow, InstanceBlock, InstanceMode, PaginatedInstances } from '@shared/types';
 
-export function fetchInstanceAllowlist(): Promise<InstanceAllow[]> {
-  return api<InstanceAllow[]>('/admin/instances');
+export function fetchInstanceAllowlist(
+  page: number,
+  limit: number,
+): Promise<PaginatedInstances<InstanceAllow>> {
+  return api<PaginatedInstances<InstanceAllow>>(`/admin/instances?page=${page}&limit=${limit}`);
 }
 
 export function addInstanceAllow(host: string, description?: string): Promise<InstanceAllow> {
@@ -27,8 +30,13 @@ export function updateInstanceMode(mode: InstanceMode): Promise<{ mode: Instance
   });
 }
 
-export function fetchInstanceBlocklist(): Promise<InstanceBlock[]> {
-  return api<InstanceBlock[]>('/admin/instances/blocklist');
+export function fetchInstanceBlocklist(
+  page: number,
+  limit: number,
+): Promise<PaginatedInstances<InstanceBlock>> {
+  return api<PaginatedInstances<InstanceBlock>>(
+    `/admin/instances/blocklist?page=${page}&limit=${limit}`,
+  );
 }
 
 export function addInstanceBlock(host: string, description?: string): Promise<InstanceBlock> {

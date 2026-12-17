@@ -68,6 +68,7 @@ export interface InstanceAllow {
   description: string | null;
   enabled: boolean;
   protected: boolean;
+  also_in_other_list: boolean;
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -78,9 +79,17 @@ export interface InstanceBlock {
   host: string;
   description: string | null;
   enabled: boolean;
+  also_in_other_list: boolean;
   created_by: string;
   created_at: string;
   updated_at: string;
+}
+
+export interface PaginatedInstances<T> {
+  instances: T[];
+  total_count: number;
+  page: number;
+  limit: number;
 }
 
 export interface AuditLog {
