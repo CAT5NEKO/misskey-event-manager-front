@@ -60,12 +60,24 @@ export interface Participant {
   user?: User;
 }
 
+export type InstanceMode = 'allowlist' | 'blocklist';
+
 export interface InstanceAllow {
   id: string;
   host: string;
   description: string | null;
   enabled: boolean;
   protected: boolean;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface InstanceBlock {
+  id: string;
+  host: string;
+  description: string | null;
+  enabled: boolean;
   created_by: string;
   created_at: string;
   updated_at: string;
