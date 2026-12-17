@@ -17,14 +17,14 @@ export function DashboardPage() {
     Promise.all([
       api<{ total_count: number }>('/admin/users?limit=1'),
       api<{ total_count: number }>('/admin/events?limit=1'),
-      api<unknown[]>('/admin/instances'),
+      api<{ total_count: number }>('/admin/instances?limit=1'),
     ])
       .then(([users, events, instances]) => {
         if (!active) return;
         setStats({
-          users: (users as { total_count: number }).total_count || 0,
-          events: (events as { total_count: number }).total_count || 0,
-          instances: (instances as unknown[]).length || 0,
+          users: users.total_count || 0,
+          events: events.total_count || 0,
+          instances: instances.total_count || 0,
         });
       })
       .catch(() => {
