@@ -5,6 +5,7 @@ import {
   computeBestDates,
   earliestCandidateDate,
   effectiveExpiry,
+  eventPhase,
   formatCandidateDate,
   formatCandidateDateLong,
   formatDateOnly,
@@ -220,13 +221,126 @@ describe('isEventExpired', () => {
   });
 });
 
+describe('eventPhase', () => {
+  const NOW = new Date('2026-12-21T12:00:00Z');
+  const before = '2026-12-21T11:00:00Z';
+  const after = '2026-12-21T13:00:00Z';
+  const exact = '2026-12-21T12:00:00Z';
+
+  it('classifies every lifecycle state and boundary', () => {
+    const cases: Array<{ name: string; event: Event; want: string }> = [
+      {
+        name: 'normal recruiting',
+        event: makeEvent({ event_date: after, deadline: after }),
+        want: 'recruiting',
+      },
+      { name: 'normal no deadline', event: makeEvent({ event_date: after }), want: 'recruiting' },
+      {
+        name: 'normal deadline-only future',
+        event: makeEvent({ deadline: after }),
+        want: 'recruiting',
+      },
+      { name: 'normal deadline-only null dates', event: makeEvent(), want: 'recruiting' },
+      {
+        name: 'normal confirmed',
+        event: makeEvent({ event_date: after, deadline: before }),
+        want: 'confirmed',
+      },
+      {
+        name: 'normal confirmed at deadline boundary',
+        event: makeEvent({ event_date: after, deadline: exact }),
+        want: 'confirmed',
+      },
+      {
+        name: 'normal past event date',
+        event: makeEvent({ event_date: before, deadline: before }),
+        want: 'past',
+      },
+      {
+        name: 'normal past at event date boundary',
+        event: makeEvent({ event_date: exact, deadline: before }),
+        want: 'past',
+      },
+      { name: 'normal deadline-only past', event: makeEvent({ deadline: before }), want: 'past' },
+      {
+        name: 'normal deadline-only boundary',
+        event: makeEvent({ deadline: exact }),
+        want: 'past',
+      },
+      {
+        name: 'ambiguous recruiting',
+        event: makeEvent({ schedule_mode: 'ambiguous', deadline: after }),
+        want: 'recruiting',
+      },
+      {
+        name: 'ambiguous needs finalize',
+        event: makeEvent({ schedule_mode: 'ambiguous', deadline: before }),
+        want: 'needs_finalize',
+      },
+      {
+        name: 'ambiguous needs finalize boundary',
+        event: makeEvent({ schedule_mode: 'ambiguous', deadline: exact }),
+        want: 'needs_finalize',
+      },
+      {
+        name: 'ambiguous confirmed',
+        event: makeEvent({
+          schedule_mode: 'ambiguous',
+          finalized_at: before,
+          event_date: after,
+          deadline: before,
+        }),
+        want: 'confirmed',
+      },
+      {
+        name: 'ambiguous confirmed missing event date',
+        event: makeEvent({ schedule_mode: 'ambiguous', finalized_at: before, deadline: before }),
+        want: 'confirmed',
+      },
+      {
+        name: 'ambiguous past',
+        event: makeEvent({
+          schedule_mode: 'ambiguous',
+          finalized_at: before,
+          event_date: before,
+          deadline: before,
+        }),
+        want: 'past',
+      },
+      {
+        name: 'ambiguous past boundary',
+        event: makeEvent({
+          schedule_mode: 'ambiguous',
+          finalized_at: before,
+          event_date: exact,
+          deadline: before,
+        }),
+        want: 'past',
+      },
+      {
+        name: 'completed',
+        event: makeEvent({ status: 'completed', event_date: after }),
+        want: 'past',
+      },
+      {
+        name: 'cancelled',
+        event: makeEvent({ status: 'cancelled', event_date: after }),
+        want: 'cancelled',
+      },
+    ];
+    for (const c of cases) {
+      expect(eventPhase(c.event, NOW), c.name).toBe(c.want);
+    }
+  });
+});
+
 describe('getEventStatus', () => {
   it('prioritizes cancelled/completed', () => {
     expect(getEventStatus(makeEvent({ status: 'cancelled' })).label).toBe('中止');
     expect(getEventStatus(makeEvent({ status: 'completed' })).label).toBe('終了');
   });
 
-  it('labels finalized ambiguous as 開催予定/終了 by event_date', () => {
+  it('labels finalized ambiguous as 日程確定/終了 by event_date', () => {
     expect(
       getEventStatus(
         makeEvent({
@@ -235,7 +349,7 @@ describe('getEventStatus', () => {
           event_date: FUTURE,
         }),
       ).label,
-    ).toBe('開催予定');
+    ).toBe('日程確定');
     expect(
       getEventStatus(
         makeEvent({
@@ -247,16 +361,22 @@ describe('getEventStatus', () => {
     ).toBe('終了');
   });
 
-  it('unfinalized ambiguous past-deadline stays 募集中 (not 期限切れ)', () => {
+  it('labels unfinalized ambiguous past-deadline as 回答期限切れ', () => {
     expect(
       getEventStatus(makeEvent({ schedule_mode: 'ambiguous', deadline: PAST, finalized_at: null }))
         .label,
-    ).toBe('募集中');
+    ).toBe('回答期限切れ');
   });
 
-  it('normal events are 期限切れ after expiry, 募集中 otherwise', () => {
-    expect(getEventStatus(makeEvent({ deadline: PAST })).label).toBe('期限切れ');
-    expect(getEventStatus(makeEvent({ deadline: FUTURE })).label).toBe('募集中');
+  it('labels normal events as 募集中/日程確定/終了', () => {
+    expect(getEventStatus(makeEvent({ event_date: FUTURE, deadline: FUTURE })).label).toBe(
+      '募集中',
+    );
+    expect(getEventStatus(makeEvent({ event_date: FUTURE, deadline: PAST })).label).toBe(
+      '日程確定',
+    );
+    expect(getEventStatus(makeEvent({ event_date: PAST, deadline: PAST })).label).toBe('終了');
+    expect(getEventStatus(makeEvent({ deadline: PAST })).label).toBe('終了');
   });
 });
 

@@ -158,14 +158,40 @@ export function isEventExpired(event: Event): boolean {
   return Boolean(expiry && new Date(expiry) < new Date());
 }
 
-export function getEventStatus(event: Event): { label: string; tone: BadgeTone } {
-  if (event.status === 'cancelled') return { label: '中止', tone: 'danger' };
-  if (event.status === 'completed') return { label: '終了', tone: 'neutral' };
-  if (event.schedule_mode === 'ambiguous' && event.finalized_at) {
-    return isEventExpired(event)
-      ? { label: '終了', tone: 'neutral' }
-      : { label: '開催予定', tone: 'info' };
+export type EventPhase = 'recruiting' | 'needs_finalize' | 'confirmed' | 'past' | 'cancelled';
+
+export function eventPhase(event: Event, now: Date = new Date()): EventPhase {
+  if (event.status === 'cancelled') return 'cancelled';
+  if (event.status === 'completed') return 'past';
+  const nowTime = now.getTime();
+  const deadline = event.deadline ? new Date(event.deadline) : null;
+  const eventDate = event.event_date ? new Date(event.event_date) : null;
+  const deadlinePassed = Boolean(deadline && deadline.getTime() <= nowTime);
+  const eventDatePassed = Boolean(eventDate && eventDate.getTime() <= nowTime);
+
+  if (event.schedule_mode === 'ambiguous') {
+    if (!event.finalized_at) {
+      return deadlinePassed ? 'needs_finalize' : 'recruiting';
+    }
+    return eventDate && eventDatePassed ? 'past' : 'confirmed';
   }
-  if (isEventExpired(event)) return { label: '期限切れ', tone: 'warning' };
+
+  if (eventDate) {
+    if (eventDatePassed) return 'past';
+    return deadlinePassed ? 'confirmed' : 'recruiting';
+  }
+  if (deadlinePassed) return 'past';
+  return 'recruiting';
+}
+
+export function getEventStatus(
+  event: Event,
+  now: Date = new Date(),
+): { label: string; tone: BadgeTone } {
+  const phase = eventPhase(event, now);
+  if (phase === 'cancelled') return { label: '中止', tone: 'danger' };
+  if (phase === 'past') return { label: '終了', tone: 'neutral' };
+  if (phase === 'needs_finalize') return { label: '回答期限切れ', tone: 'warning' };
+  if (phase === 'confirmed') return { label: '日程確定', tone: 'info' };
   return { label: '募集中', tone: 'neutral' };
 }

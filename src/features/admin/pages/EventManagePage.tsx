@@ -3,6 +3,7 @@ import { api } from '@shared/api/client';
 import { useMediaQuery } from '@shared/hooks/useMediaQuery';
 import { useRemainingHeight } from '@shared/hooks/useRemainingHeight';
 import type { Event } from '@shared/types';
+import { eventPhase } from '@features/events/lib/schedule';
 import {
   Badge,
   type BadgeTone,
@@ -26,8 +27,11 @@ const DESKTOP_LIMIT = 15;
 const MOBILE_LIMIT = 20;
 
 function getEventStatus(event: Event): { label: string; tone: BadgeTone } {
-  if (event.status === 'cancelled') return { label: '中止', tone: 'danger' };
-  if (event.status === 'completed') return { label: '終了', tone: 'neutral' };
+  const phase = eventPhase(event);
+  if (phase === 'cancelled') return { label: '中止', tone: 'danger' };
+  if (phase === 'past') return { label: '終了', tone: 'neutral' };
+  if (phase === 'needs_finalize') return { label: '回答期限切れ', tone: 'warning' };
+  if (phase === 'confirmed') return { label: '日程確定', tone: 'info' };
   return { label: '募集中', tone: 'neutral' };
 }
 
