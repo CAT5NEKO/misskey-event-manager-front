@@ -31,7 +31,10 @@ export function Tabs<T extends string>({
       <div
         role="tablist"
         aria-label={ariaLabel}
-        className={cn('inline-flex flex-wrap rounded-ds-full bg-ds-surface-active p-1', className)}
+        className={cn(
+          'inline-flex max-w-full flex-nowrap overflow-x-auto rounded-ds-full bg-ds-surface-active p-1',
+          className,
+        )}
       >
         {items.map((item) => (
           <button
@@ -42,7 +45,7 @@ export function Tabs<T extends string>({
             disabled={disabled}
             onClick={() => onChange(item.value)}
             className={cn(
-              'inline-flex h-8 items-center justify-center gap-1.5 rounded-ds-full px-3 text-sm font-medium leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus disabled:cursor-not-allowed disabled:opacity-50',
+              'inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-ds-full px-3 text-sm font-medium leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus disabled:cursor-not-allowed disabled:opacity-50',
               value === item.value
                 ? 'bg-ds-surface text-ds-accent'
                 : 'text-ds-text-muted hover:text-ds-text',
