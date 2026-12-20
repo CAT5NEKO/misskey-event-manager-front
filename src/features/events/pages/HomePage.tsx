@@ -14,13 +14,8 @@ import {
   Spinner,
   Tabs,
 } from '@design-system/index';
+import { useMediaQuery } from '@shared/hooks/useMediaQuery';
 import { formatDateOnly, getEventStatus } from '../lib/schedule';
-
-const filterTabs = [
-  { value: 'active', label: '募集中' },
-  { value: 'past', label: '過去の予定' },
-  { value: 'participating', label: '参加中' },
-];
 
 function getUserStatus(status: string): { label: string; tone: BadgeTone } {
   if (status === 'attending') return { label: '参加', tone: 'success' };
@@ -45,21 +40,40 @@ export function HomePage() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [selectedTab, setSelectedTab] = useState('active');
+  const [selectedTab, setSelectedTab] = useState('recruiting');
   const [limitInfo, setLimitInfo] = useState<EventLimitInfo | null>(null);
+  const [pendingFinalizeCount, setPendingFinalizeCount] = useState(0);
+  const isWide = useMediaQuery('(min-width: 500px)');
 
-  const filter = selectedTab === 'past' ? 'past' : 'active';
+  const filter = selectedTab === 'participating' ? 'upcoming' : selectedTab;
   const participating = selectedTab === 'participating';
+  const filterTabs = [
+    { value: 'recruiting', label: '募集中' },
+    ...(pendingFinalizeCount > 0 ? [{ value: 'needs_finalize', label: '要確定' }] : []),
+    { value: 'confirmed', label: '日程確定' },
+    { value: 'past', label: isWide ? '過去のスケジュール' : '過去' },
+    { value: 'participating', label: '参加中' },
+  ];
 
   useEffect(() => {
     let active = true;
     setLoading(true);
 
-    api<{ events: Event[]; total_count: number; event_limit?: EventLimitInfo }>(
-      `/events?page=${page}&limit=5&filter=${filter}&participating=${participating}`,
-    )
+    api<{
+      events: Event[];
+      total_count: number;
+      event_limit?: EventLimitInfo;
+      pending_finalize_count?: number;
+    }>(`/events?page=${page}&limit=5&filter=${filter}&participating=${participating}`)
       .then((res) => {
         if (!active) return;
+        const pending = res.pending_finalize_count || 0;
+        setPendingFinalizeCount(pending);
+        if (selectedTab === 'needs_finalize' && pending === 0) {
+          setSelectedTab('recruiting');
+          setPage(1);
+          return;
+        }
         setEvents(res.events || []);
         setTotal(res.total_count || 0);
         setLimitInfo(res.event_limit || null);
@@ -76,7 +90,7 @@ export function HomePage() {
     return () => {
       active = false;
     };
-  }, [page, filter, participating]);
+  }, [page, filter, participating, selectedTab]);
 
   const isLimitReached = Boolean(
     limitInfo && limitInfo.max > 0 && limitInfo.current >= limitInfo.max,
