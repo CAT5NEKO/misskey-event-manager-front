@@ -3,6 +3,12 @@ export const CONTACT_URL_SETTING_KEYS = {
   ALLOWED_HOSTS: 'contact_url.allowed_hosts',
 } as const;
 
+export function isContactUrlSettingKey(key: string): boolean {
+  return (
+    key === CONTACT_URL_SETTING_KEYS.RESTRICT || key === CONTACT_URL_SETTING_KEYS.ALLOWED_HOSTS
+  );
+}
+
 export type NormalizeHostResult = { ok: true; value: string } | { ok: false; message: string };
 
 const LABEL_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;

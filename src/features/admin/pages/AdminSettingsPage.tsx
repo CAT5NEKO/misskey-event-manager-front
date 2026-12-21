@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '@shared/api/client';
-import { ContactUrlAllowlistSection } from '../components/ContactUrlAllowlistSection';
-import { CONTACT_URL_SETTING_KEYS, parseStoredAllowedHosts } from '../lib/contactUrlSettings';
+import { isContactUrlSettingKey } from '../lib/contactUrlSettings';
 import {
   Button,
   Field,
@@ -29,16 +28,9 @@ export function AdminSettingsPage() {
         if (!active) return;
         const parsed: Record<string, unknown> = {};
         for (const [key, val] of Object.entries(data)) {
+          if (isContactUrlSettingKey(key)) continue;
           if (key === 'app.name') {
             parsed[key] = typeof val === 'string' ? val : String(val ?? '');
-            continue;
-          }
-          if (key === CONTACT_URL_SETTING_KEYS.RESTRICT) {
-            parsed[key] = val === true || val === 'true';
-            continue;
-          }
-          if (key === CONTACT_URL_SETTING_KEYS.ALLOWED_HOSTS) {
-            parsed[key] = parseStoredAllowedHosts(val);
             continue;
           }
           try {
@@ -47,11 +39,6 @@ export function AdminSettingsPage() {
             parsed[key] = val;
           }
         }
-        parsed[CONTACT_URL_SETTING_KEYS.RESTRICT] =
-          parsed[CONTACT_URL_SETTING_KEYS.RESTRICT] === true;
-        parsed[CONTACT_URL_SETTING_KEYS.ALLOWED_HOSTS] = parseStoredAllowedHosts(
-          parsed[CONTACT_URL_SETTING_KEYS.ALLOWED_HOSTS],
-        );
         setSettings(parsed);
       })
       .catch(() => {
@@ -68,16 +55,6 @@ export function AdminSettingsPage() {
 
   const handleSave = async () => {
     if (loadFailed) return;
-    const restrict = settings[CONTACT_URL_SETTING_KEYS.RESTRICT] === true;
-    const allowedHosts = parseStoredAllowedHosts(settings[CONTACT_URL_SETTING_KEYS.ALLOWED_HOSTS]);
-    if (restrict && allowedHosts.length === 0) {
-      await alert({
-        title: 'エラー',
-        message: '許可リストを有効にする場合は1件以上登録してください',
-        tone: 'danger',
-      });
-      return;
-    }
     setSaving(true);
     try {
       const payload: Record<string, unknown> = {};
@@ -94,10 +71,6 @@ export function AdminSettingsPage() {
               : val;
         } else if (key === 'events.max_per_user') {
           payload[key] = typeof val === 'string' ? parseInt(val, 10) || 0 : Number(val) || 0;
-        } else if (key === CONTACT_URL_SETTING_KEYS.RESTRICT) {
-          payload[key] = restrict;
-        } else if (key === CONTACT_URL_SETTING_KEYS.ALLOWED_HOSTS) {
-          payload[key] = allowedHosts;
         } else {
           payload[key] = val;
         }
@@ -139,11 +112,6 @@ export function AdminSettingsPage() {
     settings['events.max_per_user'] !== undefined && settings['events.max_per_user'] !== null
       ? String(settings['events.max_per_user'])
       : '0';
-  const restrictContactUrls = settings[CONTACT_URL_SETTING_KEYS.RESTRICT] === true;
-  const allowedContactHosts = parseStoredAllowedHosts(
-    settings[CONTACT_URL_SETTING_KEYS.ALLOWED_HOSTS],
-  );
-  const contactUrlInvalid = restrictContactUrls && allowedContactHosts.length === 0;
 
   return (
     <div>
@@ -195,22 +163,8 @@ export function AdminSettingsPage() {
             />
           </div>
 
-          <ContactUrlAllowlistSection
-            restrict={restrictContactUrls}
-            hosts={allowedContactHosts}
-            onRestrictChange={(checked) =>
-              updateSetting(CONTACT_URL_SETTING_KEYS.RESTRICT, checked)
-            }
-            onHostsChange={(hosts) => updateSetting(CONTACT_URL_SETTING_KEYS.ALLOWED_HOSTS, hosts)}
-            disabled={loadFailed}
-          />
-
           <div className="pt-2">
-            <Button
-              variant="primary"
-              disabled={saving || loadFailed || contactUrlInvalid}
-              onClick={handleSave}
-            >
+            <Button variant="primary" disabled={saving || loadFailed} onClick={handleSave}>
               {saving ? '保存中...' : '設定を保存'}
             </Button>
           </div>

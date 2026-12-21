@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeAllowedHostInput, parseStoredAllowedHosts } from './contactUrlSettings';
+import {
+  CONTACT_URL_SETTING_KEYS,
+  isContactUrlSettingKey,
+  normalizeAllowedHostInput,
+  parseStoredAllowedHosts,
+} from './contactUrlSettings';
+
+describe('isContactUrlSettingKey', () => {
+  it('identifies only the contact URL settings keys', () => {
+    expect(isContactUrlSettingKey(CONTACT_URL_SETTING_KEYS.RESTRICT)).toBe(true);
+    expect(isContactUrlSettingKey(CONTACT_URL_SETTING_KEYS.ALLOWED_HOSTS)).toBe(true);
+    expect(isContactUrlSettingKey('app.name')).toBe(false);
+  });
+});
 
 describe('normalizeAllowedHostInput', () => {
   it('normalizes exact hosts and wildcard hosts', () => {

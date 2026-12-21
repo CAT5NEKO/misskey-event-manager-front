@@ -13,6 +13,7 @@ import { DashboardPage } from '@features/admin/pages/DashboardPage';
 import { InstanceManagePage } from '@features/admin/pages/InstanceManagePage';
 import { UserManagePage } from '@features/admin/pages/UserManagePage';
 import { EventManagePage } from '@features/admin/pages/EventManagePage';
+import { ContactUrlSettingsPage } from '@features/admin/pages/ContactUrlSettingsPage';
 import { AuditLogsPage } from '@features/admin/pages/AuditLogsPage';
 import { AdminSettingsPage } from '@features/admin/pages/AdminSettingsPage';
 import { AppLayout, DialogProvider, PublicLayout } from '@design-system/index';
@@ -85,6 +86,7 @@ function AppRoutes() {
           <Route path="/admin/instances" element={<InstanceManagePage />} />
           <Route path="/admin/users" element={<UserManagePage />} />
           <Route path="/admin/events" element={<EventManagePage />} />
+          <Route path="/admin/contact-url" element={<ContactUrlSettingsPage />} />
           <Route path="/admin/audit-logs" element={<AuditLogsPage />} />
           <Route path="/admin/settings" element={<AdminSettingsPage />} />
         </Route>
