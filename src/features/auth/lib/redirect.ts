@@ -1,4 +1,6 @@
-export const MIAUTH_REDIRECT_KEY = 'miauth_redirect';
+import { STORAGE_KEYS } from '@shared/storage';
+
+export const MIAUTH_REDIRECT_KEY = STORAGE_KEYS.MIAUTH_REDIRECT;
 
 export function sanitizeInternalRedirect(value: string | null | undefined): string | null {
   if (!value) return null;

@@ -1,3 +1,5 @@
+import { STORAGE_KEYS } from '@shared/storage';
+
 const API_BASE = (
   import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:8080' : '')
 ).replace(/\/+$/, '');
@@ -31,7 +33,7 @@ interface Session {
 
 function loadSessions(): Session[] {
   try {
-    const raw = localStorage.getItem('miSchedule_sessions');
+    const raw = localStorage.getItem(STORAGE_KEYS.SESSIONS);
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
@@ -39,25 +41,25 @@ function loadSessions(): Session[] {
 }
 
 function saveSessions(newSessions: Session[]) {
-  localStorage.setItem('miSchedule_sessions', JSON.stringify(newSessions));
+  localStorage.setItem(STORAGE_KEYS.SESSIONS, JSON.stringify(newSessions));
 }
 
 let sessions: Session[] = loadSessions();
 let activeIndex: number = (() => {
-  const idx = localStorage.getItem('miSchedule_active');
+  const idx = localStorage.getItem(STORAGE_KEYS.ACTIVE_SESSION);
   return idx ? parseInt(idx, 10) : 0;
 })();
 
 function loadActiveIndex(): number {
-  const idx = localStorage.getItem('miSchedule_active');
+  const idx = localStorage.getItem(STORAGE_KEYS.ACTIVE_SESSION);
   return idx ? parseInt(idx, 10) : 0;
 }
 
 window.addEventListener('storage', (e) => {
-  if (e.key === 'miSchedule_sessions') {
+  if (e.key === STORAGE_KEYS.SESSIONS) {
     sessions = loadSessions();
   }
-  if (e.key === 'miSchedule_active') {
+  if (e.key === STORAGE_KEYS.ACTIVE_SESSION) {
     activeIndex = loadActiveIndex();
   }
 });
@@ -93,7 +95,7 @@ export function addSession(session: Session) {
   }
   activeIndex = sessions.length - 1;
   saveSessions(sessions);
-  localStorage.setItem('miSchedule_active', String(activeIndex));
+  localStorage.setItem(STORAGE_KEYS.ACTIVE_SESSION, String(activeIndex));
 }
 
 export function removeSession(index: number) {
@@ -104,21 +106,21 @@ export function removeSession(index: number) {
     activeIndex = Math.max(0, sessions.length - 1);
   }
   saveSessions(sessions);
-  localStorage.setItem('miSchedule_active', String(activeIndex));
+  localStorage.setItem(STORAGE_KEYS.ACTIVE_SESSION, String(activeIndex));
 }
 
 export function switchSession(index: number) {
   if (index >= 0 && index < sessions.length) {
     activeIndex = index;
-    localStorage.setItem('miSchedule_active', String(activeIndex));
+    localStorage.setItem(STORAGE_KEYS.ACTIVE_SESSION, String(activeIndex));
   }
 }
 
 export function clearAllSessions() {
   sessions = [];
   activeIndex = 0;
-  localStorage.removeItem('miSchedule_sessions');
-  localStorage.removeItem('miSchedule_active');
+  localStorage.removeItem(STORAGE_KEYS.SESSIONS);
+  localStorage.removeItem(STORAGE_KEYS.ACTIVE_SESSION);
 }
 
 export function getCurrentAccessToken(): string | null {
@@ -157,7 +159,7 @@ function removeSessionByUserId(userId: string) {
     activeIndex = Math.max(0, sessions.length - 1);
   }
   saveSessions(sessions);
-  localStorage.setItem('miSchedule_active', String(activeIndex));
+  localStorage.setItem(STORAGE_KEYS.ACTIVE_SESSION, String(activeIndex));
 }
 
 export function isTokenExpiringSoon(

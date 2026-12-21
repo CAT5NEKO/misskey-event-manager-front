@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useSearchParams, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '@features/auth/hooks/useAuth';
 import { getSessions } from '@shared/api/client';
+import { STORAGE_KEYS } from '@shared/storage';
 import { useAppName } from '@shared/hooks/useAppName';
 import { AppLogo, Button, Field, Input, Panel } from '@design-system/index';
 import { MIAUTH_REDIRECT_KEY, sanitizeInternalRedirect } from '../lib/redirect';
@@ -29,9 +30,9 @@ export function LoginPage() {
     setLoading(true);
     try {
       const res = await login(host);
-      localStorage.setItem('miauth_session_id', res.session_id);
-      localStorage.setItem('miauth_csrf_token', res.csrf_token);
-      localStorage.setItem('miauth_is_add', isAddAccount ? '1' : '0');
+      localStorage.setItem(STORAGE_KEYS.MIAUTH_SESSION, res.session_id);
+      localStorage.setItem(STORAGE_KEYS.MIAUTH_CSRF, res.csrf_token);
+      localStorage.setItem(STORAGE_KEYS.MIAUTH_IS_ADD, isAddAccount ? '1' : '0');
       if (redirect) {
         localStorage.setItem(MIAUTH_REDIRECT_KEY, redirect);
       } else {

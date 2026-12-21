@@ -14,6 +14,8 @@ import {
 import type { User, LoginResponse, CallbackResponse } from '@shared/types';
 import { updateNotifyOnEventDay } from '@features/settings/lib/settingsApi';
 
+import { STORAGE_KEYS } from '@shared/storage';
+
 interface SessionInfo {
   userId: string;
   name: string;
@@ -42,7 +44,7 @@ const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [activeIndex, setActiveIndex] = useState(() => {
-    const idx = localStorage.getItem('miSchedule_active');
+    const idx = localStorage.getItem(STORAGE_KEYS.ACTIVE_SESSION);
     return idx ? parseInt(idx, 10) : 0;
   });
   const [user, setUser] = useState<User | null>(null);
@@ -161,7 +163,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      const stored = parseInt(localStorage.getItem('miSchedule_active') || '0', 10);
+      const stored = parseInt(localStorage.getItem(STORAGE_KEYS.ACTIVE_SESSION) || '0', 10);
       const next = Number.isNaN(stored) ? 0 : Math.min(Math.max(stored, 0), remaining.length - 1);
       switchSession(next);
       setActiveIndex(next);
@@ -180,7 +182,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     let next = activeIndex;
     if (next < 0 || next >= remaining.length) {
-      const stored = parseInt(localStorage.getItem('miSchedule_active') || '0', 10);
+      const stored = parseInt(localStorage.getItem(STORAGE_KEYS.ACTIVE_SESSION) || '0', 10);
       next = Number.isNaN(stored) ? 0 : Math.min(Math.max(stored, 0), remaining.length - 1);
     }
     switchSession(next);
