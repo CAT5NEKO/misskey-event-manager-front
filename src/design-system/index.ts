@@ -27,4 +27,5 @@ export { AppLogo } from './layout/AppLogo';
 export { MobileNav } from './layout/MobileNav';
 export { PageContainer } from './layout/PageContainer';
 export { PageHeader } from './layout/PageHeader';
+export { PublicLayout } from './layout/PublicLayout';
 export { Sidebar } from './layout/Sidebar';

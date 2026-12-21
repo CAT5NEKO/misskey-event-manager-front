@@ -247,6 +247,55 @@ setInterval(() => {
   checkAndRefreshToken();
 }, 60000);
 
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+export async function apiBlob(path: string): Promise<Blob> {
+  let token = getCurrentAccessToken();
+  const refreshToken = getCurrentRefreshToken();
+
+  if (token && refreshToken && isTokenExpiringSoon(token, 60)) {
+    await ensureValidToken();
+    token = getCurrentAccessToken();
+  }
+
+  const headers: Record<string, string> = {};
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  let res = await fetch(`${API_BASE}/api${path}`, { headers });
+
+  if (res.status === 401 && getCurrentRefreshToken()) {
+    const refreshed = await ensureValidToken();
+    if (refreshed) {
+      headers['Authorization'] = `Bearer ${getCurrentAccessToken()}`;
+      res = await fetch(`${API_BASE}/api${path}`, { headers });
+    } else if (!getCurrentAccessToken()) {
+      const redirect = window.location.pathname + window.location.search;
+      window.location.assign(
+        `/login?reason=session_expired&redirect=${encodeURIComponent(redirect)}`,
+      );
+      throw new ApiError('セッションの有効期限が切れました', 401);
+    }
+  }
+
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    const message = (data as { error?: string })?.error || `API error: ${res.status}`;
+    throw new ApiError(message, res.status);
+  }
+
+  return res.blob();
+}
+
 export async function api<T = unknown>(path: string, options: RequestInit = {}): Promise<T> {
   let token = getCurrentAccessToken();
   const refreshToken = getCurrentRefreshToken();
@@ -274,7 +323,10 @@ export async function api<T = unknown>(path: string, options: RequestInit = {}):
       headers['Authorization'] = `Bearer ${getCurrentAccessToken()}`;
       res = await fetch(`${API_BASE}/api${path}`, { ...options, headers });
     } else if (!getCurrentAccessToken()) {
-      window.location.assign('/login?reason=session_expired');
+      const redirect = window.location.pathname + window.location.search;
+      window.location.assign(
+        `/login?reason=session_expired&redirect=${encodeURIComponent(redirect)}`,
+      );
       return {} as T;
     }
   }
@@ -287,7 +339,7 @@ export async function api<T = unknown>(path: string, options: RequestInit = {}):
 
   if (!res.ok) {
     const message = (data as { error?: string })?.error || `API error: ${res.status}`;
-    throw new Error(message);
+    throw new ApiError(message, res.status);
   }
 
   return data as T;
