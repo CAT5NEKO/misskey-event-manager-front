@@ -2,6 +2,17 @@ const API_BASE = (
   import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:8080' : '')
 ).replace(/\/+$/, '');
 
+const HTTP_STATUS = {
+  UNAUTHORIZED: 401,
+  FORBIDDEN: 403,
+  NO_CONTENT: 204,
+} as const;
+
+export const TOKEN_REFRESH_SKEW_SECONDS = 60;
+const TOKEN_PROACTIVE_REFRESH_SECONDS = 120;
+const TOKEN_CHECK_INTERVAL_MS = 60000;
+const REFRESH_RETRY_DELAY_MS = 200;
+
 export function eventOGPImageUrl(id: string, version?: string | number): string {
   const suffix = version !== undefined ? `?v=${version}` : '';
   return `${API_BASE}/api/ogp/events/${id}/image${suffix}`;
@@ -149,7 +160,10 @@ function removeSessionByUserId(userId: string) {
   localStorage.setItem('miSchedule_active', String(activeIndex));
 }
 
-export function isTokenExpiringSoon(token: string | null, skewSeconds = 60): boolean {
+export function isTokenExpiringSoon(
+  token: string | null,
+  skewSeconds = TOKEN_REFRESH_SKEW_SECONDS,
+): boolean {
   if (!token) return true;
   try {
     const parts = token.split('.');
@@ -181,8 +195,8 @@ async function refreshAccessToken(userId: string, expectedRefreshToken: string):
         body: JSON.stringify({ refresh_token: expectedRefreshToken }),
       });
 
-      if (res.status === 401) {
-        await new Promise((r) => setTimeout(r, 200));
+      if (res.status === HTTP_STATUS.UNAUTHORIZED) {
+        await new Promise((r) => setTimeout(r, REFRESH_RETRY_DELAY_MS));
         sessions = loadSessions();
         const latest = sessions.find((s) => s.userId === userId);
         if (latest && latest.refreshToken !== expectedRefreshToken && latest.jwt) {
@@ -192,7 +206,7 @@ async function refreshAccessToken(userId: string, expectedRefreshToken: string):
         return false;
       }
 
-      if (res.status === 403) {
+      if (res.status === HTTP_STATUS.FORBIDDEN) {
         removeSessionByUserId(userId);
         return false;
       }
@@ -228,7 +242,7 @@ const checkAndRefreshToken = async () => {
   const token = getCurrentAccessToken();
   const refresh = getCurrentRefreshToken();
   if (!token || !refresh) return;
-  if (isTokenExpiringSoon(token, 120)) {
+  if (isTokenExpiringSoon(token, TOKEN_PROACTIVE_REFRESH_SECONDS)) {
     await ensureValidToken();
   }
 };
@@ -245,7 +259,7 @@ window.addEventListener('focus', () => {
 
 setInterval(() => {
   checkAndRefreshToken();
-}, 60000);
+}, TOKEN_CHECK_INTERVAL_MS);
 
 export class ApiError extends Error {
   status: number;
@@ -257,34 +271,48 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiBlob(path: string): Promise<Blob> {
+function redirectToExpiredLogin() {
+  const redirect = window.location.pathname + window.location.search;
+  window.location.assign(`/login?reason=session_expired&redirect=${encodeURIComponent(redirect)}`);
+}
+
+async function fetchWithAuth(
+  path: string,
+  options: RequestInit,
+  headers: Record<string, string>,
+): Promise<{ res: Response; redirected: boolean }> {
   let token = getCurrentAccessToken();
   const refreshToken = getCurrentRefreshToken();
 
-  if (token && refreshToken && isTokenExpiringSoon(token, 60)) {
+  if (token && refreshToken && isTokenExpiringSoon(token)) {
     await ensureValidToken();
     token = getCurrentAccessToken();
   }
 
-  const headers: Record<string, string> = {};
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  let res = await fetch(`${API_BASE}/api${path}`, { headers });
+  let res = await fetch(`${API_BASE}/api${path}`, { ...options, headers });
 
-  if (res.status === 401 && getCurrentRefreshToken()) {
+  if (res.status === HTTP_STATUS.UNAUTHORIZED && getCurrentRefreshToken()) {
     const refreshed = await ensureValidToken();
     if (refreshed) {
       headers['Authorization'] = `Bearer ${getCurrentAccessToken()}`;
-      res = await fetch(`${API_BASE}/api${path}`, { headers });
+      res = await fetch(`${API_BASE}/api${path}`, { ...options, headers });
     } else if (!getCurrentAccessToken()) {
-      const redirect = window.location.pathname + window.location.search;
-      window.location.assign(
-        `/login?reason=session_expired&redirect=${encodeURIComponent(redirect)}`,
-      );
-      throw new ApiError('セッションの有効期限が切れました', 401);
+      redirectToExpiredLogin();
+      return { res, redirected: true };
     }
+  }
+
+  return { res, redirected: false };
+}
+
+export async function apiBlob(path: string): Promise<Blob> {
+  const { res, redirected } = await fetchWithAuth(path, {}, {});
+  if (redirected) {
+    throw new ApiError('セッションの有効期限が切れました', HTTP_STATUS.UNAUTHORIZED);
   }
 
   if (!res.ok) {
@@ -297,41 +325,17 @@ export async function apiBlob(path: string): Promise<Blob> {
 }
 
 export async function api<T = unknown>(path: string, options: RequestInit = {}): Promise<T> {
-  let token = getCurrentAccessToken();
-  const refreshToken = getCurrentRefreshToken();
-
-  if (token && refreshToken && isTokenExpiringSoon(token, 60)) {
-    await ensureValidToken();
-    token = getCurrentAccessToken();
-  }
-
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
   const headers: Record<string, string> = {
     ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
     ...(options.headers as Record<string, string>),
   };
-
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
+  const { res, redirected } = await fetchWithAuth(path, options, headers);
+  if (redirected) {
+    return {} as T;
   }
 
-  let res = await fetch(`${API_BASE}/api${path}`, { ...options, headers });
-
-  if (res.status === 401 && getCurrentRefreshToken()) {
-    const refreshed = await ensureValidToken();
-    if (refreshed) {
-      headers['Authorization'] = `Bearer ${getCurrentAccessToken()}`;
-      res = await fetch(`${API_BASE}/api${path}`, { ...options, headers });
-    } else if (!getCurrentAccessToken()) {
-      const redirect = window.location.pathname + window.location.search;
-      window.location.assign(
-        `/login?reason=session_expired&redirect=${encodeURIComponent(redirect)}`,
-      );
-      return {} as T;
-    }
-  }
-
-  if (res.status === 204 || res.headers.get('content-length') === '0') {
+  if (res.status === HTTP_STATUS.NO_CONTENT || res.headers.get('content-length') === '0') {
     return {} as T;
   }
 

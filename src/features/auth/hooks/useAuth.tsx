@@ -67,7 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     try {
-      if (!token || isTokenExpiringSoon(token, 60)) {
+      if (!token || isTokenExpiringSoon(token)) {
         if (refreshToken) {
           await ensureValidToken();
         }
