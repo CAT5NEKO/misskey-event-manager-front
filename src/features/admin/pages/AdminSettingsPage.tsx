@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '@shared/api/client';
+import { ContactUrlAllowlistSection } from '../components/ContactUrlAllowlistSection';
+import { CONTACT_URL_SETTING_KEYS, parseStoredAllowedHosts } from '../lib/contactUrlSettings';
 import {
   Button,
   Field,
@@ -22,7 +24,7 @@ export function AdminSettingsPage() {
   useEffect(() => {
     let active = true;
 
-    api<Record<string, string>>('/admin/settings')
+    api<Record<string, unknown>>('/admin/settings')
       .then((data) => {
         if (!active) return;
         const parsed: Record<string, unknown> = {};
@@ -31,12 +33,25 @@ export function AdminSettingsPage() {
             parsed[key] = typeof val === 'string' ? val : String(val ?? '');
             continue;
           }
+          if (key === CONTACT_URL_SETTING_KEYS.RESTRICT) {
+            parsed[key] = val === true || val === 'true';
+            continue;
+          }
+          if (key === CONTACT_URL_SETTING_KEYS.ALLOWED_HOSTS) {
+            parsed[key] = parseStoredAllowedHosts(val);
+            continue;
+          }
           try {
             parsed[key] = typeof val === 'string' ? JSON.parse(val) : val;
           } catch {
             parsed[key] = val;
           }
         }
+        parsed[CONTACT_URL_SETTING_KEYS.RESTRICT] =
+          parsed[CONTACT_URL_SETTING_KEYS.RESTRICT] === true;
+        parsed[CONTACT_URL_SETTING_KEYS.ALLOWED_HOSTS] = parseStoredAllowedHosts(
+          parsed[CONTACT_URL_SETTING_KEYS.ALLOWED_HOSTS],
+        );
         setSettings(parsed);
       })
       .catch(() => {
@@ -53,6 +68,16 @@ export function AdminSettingsPage() {
 
   const handleSave = async () => {
     if (loadFailed) return;
+    const restrict = settings[CONTACT_URL_SETTING_KEYS.RESTRICT] === true;
+    const allowedHosts = parseStoredAllowedHosts(settings[CONTACT_URL_SETTING_KEYS.ALLOWED_HOSTS]);
+    if (restrict && allowedHosts.length === 0) {
+      await alert({
+        title: 'エラー',
+        message: '許可リストを有効にする場合は1件以上登録してください',
+        tone: 'danger',
+      });
+      return;
+    }
     setSaving(true);
     try {
       const payload: Record<string, unknown> = {};
@@ -69,6 +94,10 @@ export function AdminSettingsPage() {
               : val;
         } else if (key === 'events.max_per_user') {
           payload[key] = typeof val === 'string' ? parseInt(val, 10) || 0 : Number(val) || 0;
+        } else if (key === CONTACT_URL_SETTING_KEYS.RESTRICT) {
+          payload[key] = restrict;
+        } else if (key === CONTACT_URL_SETTING_KEYS.ALLOWED_HOSTS) {
+          payload[key] = allowedHosts;
         } else {
           payload[key] = val;
         }
@@ -79,10 +108,10 @@ export function AdminSettingsPage() {
         message: '設定を保存しました',
         tone: 'success',
       });
-    } catch {
+    } catch (err) {
       await alert({
         title: 'エラー',
-        message: '設定の保存に失敗しました',
+        message: err instanceof Error ? err.message : '設定の保存に失敗しました',
         tone: 'danger',
       });
     } finally {
@@ -110,6 +139,10 @@ export function AdminSettingsPage() {
     settings['events.max_per_user'] !== undefined && settings['events.max_per_user'] !== null
       ? String(settings['events.max_per_user'])
       : '0';
+  const restrictContactUrls = settings[CONTACT_URL_SETTING_KEYS.RESTRICT] === true;
+  const allowedContactHosts = parseStoredAllowedHosts(
+    settings[CONTACT_URL_SETTING_KEYS.ALLOWED_HOSTS],
+  );
 
   return (
     <div>
@@ -160,6 +193,16 @@ export function AdminSettingsPage() {
               label="ユーザー自身のアカウント削除を許可"
             />
           </div>
+
+          <ContactUrlAllowlistSection
+            restrict={restrictContactUrls}
+            hosts={allowedContactHosts}
+            onRestrictChange={(checked) =>
+              updateSetting(CONTACT_URL_SETTING_KEYS.RESTRICT, checked)
+            }
+            onHostsChange={(hosts) => updateSetting(CONTACT_URL_SETTING_KEYS.ALLOWED_HOSTS, hosts)}
+            disabled={loadFailed}
+          />
 
           <div className="pt-2">
             <Button variant="primary" disabled={saving || loadFailed} onClick={handleSave}>
