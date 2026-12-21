@@ -4,6 +4,7 @@ import {
   IconCalendarEvent,
   IconFileText,
   IconLayoutDashboard,
+  IconLink,
   IconServer,
   IconSettings,
   IconUsers,
@@ -20,6 +21,7 @@ const links = [
   { to: '/admin/instances', label: 'インスタンス', icon: IconServer },
   { to: '/admin/users', label: 'ユーザー', icon: IconUsers },
   { to: '/admin/events', label: 'イベント', icon: IconCalendarEvent },
+  { to: '/admin/contact-url', label: '連絡ツール', icon: IconLink },
   { to: '/admin/audit-logs', label: '監査ログ', icon: IconFileText },
   { to: '/admin/settings', label: '設定', icon: IconSettings },
 ];

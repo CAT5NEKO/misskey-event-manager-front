@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { containsHttpUrl, mapsSearchUrl, toExternalUrl } from './links';
+import { containsHttpUrl, externalHost, mapsSearchUrl, toExternalUrl } from './links';
 
 describe('toExternalUrl', () => {
   it('accepts plain http(s) urls and preserves them', () => {
@@ -23,6 +23,19 @@ describe('toExternalUrl', () => {
     expect(toExternalUrl('example.com/path')).toBeNull();
     expect(toExternalUrl('http://')).toBeNull();
     expect(toExternalUrl('')).toBeNull();
+  });
+});
+
+describe('externalHost', () => {
+  it('returns normalized host for allowed urls', () => {
+    expect(externalHost('https://Discord.GG/invite')).toBe('discord.gg');
+    expect(externalHost('  https://chat.example.com:443/room  ')).toBe('chat.example.com');
+  });
+
+  it('returns null for invalid or non-http urls', () => {
+    expect(externalHost('javascript:alert(1)')).toBeNull();
+    expect(externalHost('example.com')).toBeNull();
+    expect(externalHost('')).toBeNull();
   });
 });
 

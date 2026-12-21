@@ -6,6 +6,7 @@ import {
   IconCalendarEvent,
   IconCheck,
   IconEdit,
+  IconExternalLink,
   IconMapPin,
   IconShare,
   IconTrash,
@@ -30,7 +31,7 @@ import {
 import { ScheduleAvailabilityTable } from '../components/ScheduleAvailabilityTable';
 import { FinalizeDialog } from '../components/FinalizeDialog';
 import { LoginPromptDialog } from '../components/LoginPromptDialog';
-import { containsHttpUrl, mapsSearchUrl, toExternalUrl } from '../lib/links';
+import { containsHttpUrl, externalHost, mapsSearchUrl, toExternalUrl } from '../lib/links';
 import {
   formatCandidateDate,
   formatCandidateDateLong,
@@ -389,6 +390,8 @@ export function EventDetailPage() {
   const candidateDates = event.candidate_dates ?? [];
   const locationText = event.location?.trim() ?? '';
   const locationExternal = locationText ? toExternalUrl(locationText) : null;
+  const contactUrl = user && event.contact_url ? toExternalUrl(event.contact_url) : null;
+  const contactHost = contactUrl ? externalHost(contactUrl) : null;
   const isSurvey = event.schedule_mode === SCHEDULE_MODE.AMBIGUOUS && !event.finalized_at;
   const isFinalizedAmbiguous =
     event.schedule_mode === SCHEDULE_MODE.AMBIGUOUS && Boolean(event.finalized_at);
@@ -563,6 +566,25 @@ export function EventDetailPage() {
               <dt className="text-xs font-medium text-ds-text-muted">説明</dt>
               <dd className="mt-0.5 whitespace-pre-wrap text-sm text-ds-text">
                 {event.description}
+              </dd>
+            </div>
+          )}
+          {contactUrl && contactHost && (
+            <div>
+              <dt className="text-xs font-medium text-ds-text-muted">連絡ツール</dt>
+              <dd className="mt-0.5 text-sm">
+                <a
+                  href={contactUrl}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  referrerPolicy="no-referrer"
+                  title={contactUrl}
+                  className="inline-flex max-w-full items-center gap-1 break-all text-ds-accent underline decoration-ds-border-strong underline-offset-2 hover:text-ds-text-strong"
+                >
+                  <IconExternalLink size={14} className="shrink-0" aria-hidden="true" />
+                  <span className="break-all">{contactHost}</span>
+                  <span className="shrink-0 text-xs text-ds-text-muted">を開く</span>
+                </a>
               </dd>
             </div>
           )}

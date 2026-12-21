@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '@shared/api/client';
+import { isContactUrlSettingKey } from '../lib/contactUrlSettings';
 import {
   Button,
   Field,
@@ -22,11 +23,12 @@ export function AdminSettingsPage() {
   useEffect(() => {
     let active = true;
 
-    api<Record<string, string>>('/admin/settings')
+    api<Record<string, unknown>>('/admin/settings')
       .then((data) => {
         if (!active) return;
         const parsed: Record<string, unknown> = {};
         for (const [key, val] of Object.entries(data)) {
+          if (isContactUrlSettingKey(key)) continue;
           if (key === 'app.name') {
             parsed[key] = typeof val === 'string' ? val : String(val ?? '');
             continue;
@@ -79,10 +81,10 @@ export function AdminSettingsPage() {
         message: '設定を保存しました',
         tone: 'success',
       });
-    } catch {
+    } catch (err) {
       await alert({
         title: 'エラー',
-        message: '設定の保存に失敗しました',
+        message: err instanceof Error ? err.message : '設定の保存に失敗しました',
         tone: 'danger',
       });
     } finally {

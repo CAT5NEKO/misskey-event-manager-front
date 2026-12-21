@@ -32,6 +32,7 @@ import { cn } from '@design-system/lib/cn';
 import { CandidateDatePickerDialog } from '../components/CandidateDatePickerDialog';
 import { DateTimeField } from '../components/DateTimeField';
 import { createEventWithImage } from '../lib/eventApi';
+import { toExternalUrl } from '../lib/links';
 import {
   MAX_CANDIDATE_DATES,
   candidateDatesEqual,
@@ -76,6 +77,7 @@ export function CreateEditEventPage() {
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState('');
   const [notes, setNotes] = useState('');
+  const [contactUrl, setContactUrl] = useState('');
   const [eventDate, setEventDate] = useState('');
   const [deadline, setDeadline] = useState('');
   const [notifTiming, setNotifTiming] = useState<number[]>([]);
@@ -165,6 +167,7 @@ export function CreateEditEventPage() {
           setDescription(e.description || '');
           setLocation(e.location || '');
           setNotes(e.notes || '');
+          setContactUrl(e.contact_url || '');
           setEventDate(e.event_date ? toLocalDateTimeInput(e.event_date) : '');
           setDeadline(e.deadline ? toLocalDateTimeInput(e.deadline) : '');
           setNotifTiming(e.notification_timing ?? []);
@@ -209,6 +212,9 @@ export function CreateEditEventPage() {
     const errors: { field: string; message: string }[] = [];
     const add = (field: string, message: string) => errors.push({ field, message });
     if (!title.trim()) add('タイトル', 'タイトルを入力してください');
+    if (contactUrl.trim() && !toExternalUrl(contactUrl)) {
+      add('連絡ツールURL', 'http://またはhttps://で始まるURLを入力してください');
+    }
     const now = new Date();
     const evDate = eventDate ? new Date(eventDate) : null;
     const dlDate = deadline ? new Date(deadline) : null;
@@ -242,7 +248,16 @@ export function CreateEditEventPage() {
       }
     }
     return { errors, valid: errors.length === 0 };
-  }, [isEdit, title, eventDate, deadline, scheduleMode, candidateDates, candidateDatesChanged]);
+  }, [
+    isEdit,
+    title,
+    contactUrl,
+    eventDate,
+    deadline,
+    scheduleMode,
+    candidateDates,
+    candidateDatesChanged,
+  ]);
 
   const markTouched = (field: string) => {
     setTouchedFields((prev) => ({ ...prev, [field]: true }));
@@ -388,6 +403,7 @@ export function CreateEditEventPage() {
           description: description || null,
           location: location || null,
           notes: notes || null,
+          contact_url: contactUrl.trim() ? contactUrl.trim() : null,
           deadline: deadline ? new Date(deadline).toISOString() : null,
           notification_timing: timing,
           status,
@@ -407,6 +423,7 @@ export function CreateEditEventPage() {
           description: description || undefined,
           location: location || undefined,
           notes: notes || undefined,
+          contact_url: contactUrl.trim() || undefined,
           deadline: deadline ? new Date(deadline).toISOString() : undefined,
           ...(timing.length > 0 ? { notification_timing: timing } : {}),
           link_only: linkOnly,
@@ -820,6 +837,22 @@ export function CreateEditEventPage() {
                     />
                   </Field>
                 </div>
+
+                <Field
+                  label="連絡ツールURL"
+                  hint="DiscordやSlackなど、参加者との連絡に使う外部ツールのURL（任意）"
+                  error={fieldError('連絡ツールURL')}
+                >
+                  <Input
+                    type="url"
+                    inputMode="url"
+                    value={contactUrl}
+                    onChange={(e) => setContactUrl(e.target.value)}
+                    onBlur={() => markTouched('連絡ツールURL')}
+                    placeholder="https://discord.gg/..."
+                    maxLength={2048}
+                  />
+                </Field>
 
                 <Field label="通知タイミング（期限前）">
                   <div className="space-y-3">
