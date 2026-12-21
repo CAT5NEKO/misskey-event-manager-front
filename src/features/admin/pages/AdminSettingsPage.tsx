@@ -143,6 +143,7 @@ export function AdminSettingsPage() {
   const allowedContactHosts = parseStoredAllowedHosts(
     settings[CONTACT_URL_SETTING_KEYS.ALLOWED_HOSTS],
   );
+  const contactUrlInvalid = restrictContactUrls && allowedContactHosts.length === 0;
 
   return (
     <div>
@@ -205,7 +206,11 @@ export function AdminSettingsPage() {
           />
 
           <div className="pt-2">
-            <Button variant="primary" disabled={saving || loadFailed} onClick={handleSave}>
+            <Button
+              variant="primary"
+              disabled={saving || loadFailed || contactUrlInvalid}
+              onClick={handleSave}
+            >
               {saving ? '保存中...' : '設定を保存'}
             </Button>
           </div>

@@ -36,7 +36,6 @@ export function ContactUrlAllowlistSection({
   disabled = false,
 }: ContactUrlAllowlistSectionProps) {
   const [hostInput, setHostInput] = useState('');
-  const [error, setError] = useState('');
   const [page, setPage] = useState(1);
   const confirm = useConfirm();
   const isDesktop = useMediaQuery('(min-width: 768px)');
@@ -44,6 +43,18 @@ export function ContactUrlAllowlistSection({
   const totalPages = Math.max(1, Math.ceil(hosts.length / limit));
   const safePage = Math.min(page, totalPages);
   const pageHosts = hosts.slice((safePage - 1) * limit, safePage * limit);
+  const trimmedHostInput = hostInput.trim();
+  const hostValidation = trimmedHostInput ? normalizeAllowedHostInput(hostInput) : null;
+  const duplicateHost = hostValidation?.ok === true && hosts.includes(hostValidation.value);
+  const hostError = !trimmedHostInput
+    ? ''
+    : hostValidation && !hostValidation.ok
+      ? hostValidation.message
+      : duplicateHost
+        ? '同じ許可ホストが既に登録されています'
+        : '';
+  const canAdd =
+    !disabled && trimmedHostInput !== '' && hostValidation?.ok === true && !duplicateHost;
 
   useEffect(() => {
     setPage(1);
@@ -55,20 +66,10 @@ export function ContactUrlAllowlistSection({
 
   const handleAdd = (event: FormEvent) => {
     event.preventDefault();
-    if (disabled) return;
-    const result = normalizeAllowedHostInput(hostInput);
-    if (!result.ok) {
-      setError(result.message);
-      return;
-    }
-    if (hosts.includes(result.value)) {
-      setError('同じ許可ホストが既に登録されています');
-      return;
-    }
-    const next = [...hosts, result.value];
+    if (!canAdd || !hostValidation || !hostValidation.ok) return;
+    const next = [...hosts, hostValidation.value];
     onHostsChange(next);
     setHostInput('');
-    setError('');
     setPage(Math.max(1, Math.ceil(next.length / limit)));
   };
 
@@ -101,27 +102,25 @@ export function ContactUrlAllowlistSection({
           label="許可リストで制限する"
           description="ONの場合は許可ホストを1件以上登録してください"
         />
+        {restrict && hosts.length === 0 && (
+          <p role="alert" className="text-xs text-ds-danger-text">
+            許可リストを有効にする場合は1件以上登録してください
+          </p>
+        )}
 
         <form onSubmit={handleAdd} className="space-y-2">
           <div className="flex flex-col gap-2 sm:flex-row">
             <Input
               type="text"
               value={hostInput}
-              onChange={(event) => {
-                setHostInput(event.target.value);
-                if (error) setError('');
-              }}
+              onChange={(event) => setHostInput(event.target.value)}
               placeholder="example.com または *.example.com"
               className="flex-1"
               disabled={disabled}
               aria-label="許可ホスト"
+              aria-invalid={Boolean(hostError)}
             />
-            <Button
-              type="submit"
-              variant="secondary"
-              className="shrink-0"
-              disabled={disabled || !hostInput.trim()}
-            >
+            <Button type="submit" variant="secondary" className="shrink-0" disabled={!canAdd}>
               許可ホストを追加
             </Button>
           </div>
@@ -129,9 +128,9 @@ export function ContactUrlAllowlistSection({
             1件ずつ追加してください。先頭に *. を付けるとサブドメインも許可されます（例:
             *.example.com）。example.com は完全一致のみです。
           </p>
-          {error && (
+          {hostError && (
             <p role="alert" className="text-xs text-ds-danger-text">
-              {error}
+              {hostError}
             </p>
           )}
         </form>
@@ -168,7 +167,7 @@ export function ContactUrlAllowlistSection({
                   <TableHead>
                     <TableRow>
                       <TableHeaderCell>許可ホスト</TableHeaderCell>
-                      <TableHeaderCell className="w-24">操作</TableHeaderCell>
+                      <TableHeaderCell className="w-24" aria-label="操作" />
                     </TableRow>
                   </TableHead>
                   <TableBody>
