@@ -37,6 +37,7 @@ function makeEvent(over: Partial<Event> = {}): Event {
     notification_timing: [],
     status: 'active',
     link_only: false,
+    login_required: false,
     schedule_mode: 'normal',
     candidate_dates: [],
     finalized_at: null,

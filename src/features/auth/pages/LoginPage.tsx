@@ -4,9 +4,11 @@ import { useAuth } from '@features/auth/hooks/useAuth';
 import { getSessions } from '@shared/api/client';
 import { useAppName } from '@shared/hooks/useAppName';
 import { AppLogo, Button, Field, Input, Panel } from '@design-system/index';
+import { MIAUTH_REDIRECT_KEY, sanitizeInternalRedirect } from '../lib/redirect';
 
 export function LoginPage() {
   const [searchParams] = useSearchParams();
+  const redirect = sanitizeInternalRedirect(searchParams.get('redirect'));
   const location = useLocation();
   const isAddAccount = searchParams.get('add') === '1';
   const reason =
@@ -30,6 +32,11 @@ export function LoginPage() {
       localStorage.setItem('miauth_session_id', res.session_id);
       localStorage.setItem('miauth_csrf_token', res.csrf_token);
       localStorage.setItem('miauth_is_add', isAddAccount ? '1' : '0');
+      if (redirect) {
+        localStorage.setItem(MIAUTH_REDIRECT_KEY, redirect);
+      } else {
+        localStorage.removeItem(MIAUTH_REDIRECT_KEY);
+      }
       window.location.href = res.miauth_url;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'ログインに失敗しました');

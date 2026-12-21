@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import {
   IconArrowLeft,
   IconBan,
@@ -10,7 +10,7 @@ import {
   IconShare,
   IconTrash,
 } from '@tabler/icons-react';
-import { api, eventOGPImageUrl } from '@shared/api/client';
+import { ApiError, api, apiBlob, eventOGPImageUrl } from '@shared/api/client';
 import { useAuth } from '@features/auth/hooks/useAuth';
 import type { AvailabilityMark, Event } from '@shared/types';
 import {
@@ -28,6 +28,7 @@ import {
 } from '@design-system/index';
 import { ScheduleAvailabilityTable } from '../components/ScheduleAvailabilityTable';
 import { FinalizeDialog } from '../components/FinalizeDialog';
+import { LoginPromptDialog } from '../components/LoginPromptDialog';
 import { containsHttpUrl, mapsSearchUrl, toExternalUrl } from '../lib/links';
 import {
   formatCandidateDate,
@@ -68,6 +69,7 @@ export function EventDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const confirm = useConfirm();
   const alert = useAlert();
 
@@ -89,15 +91,22 @@ export function EventDetailPage() {
   const [ownMarks, setOwnMarks] = useState<AvailabilityMark[]>([]);
   const [finalizeOpen, setFinalizeOpen] = useState(false);
   const [finalizing, setFinalizing] = useState(false);
+  const [loadError, setLoadError] = useState<'login_required' | 'not_found' | null>(null);
+  const [loginPromptOpen, setLoginPromptOpen] = useState(false);
+  const [privateImageUrl, setPrivateImageUrl] = useState<string | null>(null);
   const mountedRef = useRef(true);
   const savingMarksRef = useRef(false);
   const fetchSeqRef = useRef(0);
+  const fetchGenRef = useRef(0);
+  const closeLoginPrompt = useCallback(() => setLoginPromptOpen(false), []);
 
   const fetchEvent = async () => {
+    const gen = ++fetchGenRef.current;
     try {
       const e = await api<Event>(`/events/${id}`);
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || gen !== fetchGenRef.current) return;
       fetchSeqRef.current += 1;
+      setLoadError(null);
       setEvent(e);
       document.title = `${e.title} - miSchedule`;
       const my = e.participants?.find((p) => p.user_id === user?.id);
@@ -112,21 +121,58 @@ export function EventDetailPage() {
         }
       });
       setOwnMarks(base);
-    } catch {
-      if (mountedRef.current) navigate('/');
+    } catch (err) {
+      if (!mountedRef.current || gen !== fetchGenRef.current) return;
+      if (err instanceof ApiError && err.status === 401) {
+        setLoadError('login_required');
+        setEvent(null);
+        return;
+      }
+      if (err instanceof ApiError && err.status === 404) {
+        setLoadError('not_found');
+        setEvent(null);
+        return;
+      }
+      navigate('/');
     } finally {
-      if (mountedRef.current) setLoading(false);
+      if (mountedRef.current && gen === fetchGenRef.current) setLoading(false);
     }
   };
 
   useEffect(() => {
     mountedRef.current = true;
+    setLoading(true);
+    setLoadError(null);
+    setEvent(null);
     fetchEvent();
     return () => {
       mountedRef.current = false;
       document.title = 'miSchedule';
     };
-  }, [id]);
+  }, [id, user?.id]);
+
+  useEffect(() => {
+    if (!event?.has_ogp_image || !event.login_required) {
+      setPrivateImageUrl(null);
+      return;
+    }
+    let active = true;
+    let objectUrl: string | null = null;
+    setPrivateImageUrl(null);
+    apiBlob(`/events/${event.id}/image`)
+      .then((blob) => {
+        if (!active) return;
+        objectUrl = URL.createObjectURL(blob);
+        setPrivateImageUrl(objectUrl);
+      })
+      .catch(() => {
+        if (active) setPrivateImageUrl(null);
+      });
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [event?.id, event?.has_ogp_image, event?.login_required, event?.updated_at]);
 
   const handleShare = async () => {
     try {
@@ -140,6 +186,10 @@ export function EventDetailPage() {
 
   const handleJoin = async (status: string) => {
     if (!id) return;
+    if (!user) {
+      setLoginPromptOpen(true);
+      return;
+    }
     setJoining(true);
     try {
       await api(`/events/${id}/join`, { method: 'POST', body: JSON.stringify({ status }) });
@@ -153,6 +203,10 @@ export function EventDetailPage() {
 
   const handleJoinSurvey = async () => {
     if (!id) return;
+    if (!user) {
+      setLoginPromptOpen(true);
+      return;
+    }
     setJoining(true);
     try {
       await api(`/events/${id}/join`, { method: 'POST', body: JSON.stringify({}) });
@@ -285,6 +339,45 @@ export function EventDetailPage() {
     );
   }
 
+  if (loadError === 'login_required') {
+    const redirect = encodeURIComponent(location.pathname + location.search);
+    return (
+      <PageContainer>
+        <Panel className="p-6 text-center sm:p-8">
+          <h1 className="text-lg font-bold text-ds-text">ログインが必要です</h1>
+          <p className="mt-2 text-sm text-ds-text">
+            このイベントを閲覧するには、お持ちのMisskeyアカウントでログインしてください。
+          </p>
+          <Button
+            variant="primary"
+            className="mt-5"
+            onClick={() => navigate(`/login?redirect=${redirect}`)}
+          >
+            Misskeyでログイン
+          </Button>
+        </Panel>
+      </PageContainer>
+    );
+  }
+
+  if (loadError === 'not_found') {
+    return (
+      <PageContainer>
+        <Panel className="p-6 text-center sm:p-8">
+          <h1 className="text-lg font-bold text-ds-text">イベントが見つかりません</h1>
+          <p className="mt-2 text-sm text-ds-text-muted">
+            削除されたか、URLが正しくない可能性があります。
+          </p>
+          {user && (
+            <ButtonLink to="/" variant="secondary" className="mt-5">
+              予定一覧へ
+            </ButtonLink>
+          )}
+        </Panel>
+      </PageContainer>
+    );
+  }
+
   if (!event) return null;
 
   const isCreator = user?.id === event.creator_id;
@@ -300,7 +393,9 @@ export function EventDetailPage() {
   const hasJoined = Boolean(myParticipant);
   const surveyClosed = Boolean(event.deadline && new Date(event.deadline) < new Date());
   const canEditMarks =
-    isSurvey && event.status === 'active' && (isCreator || (hasJoined && !surveyClosed));
+    isSurvey &&
+    event.status === 'active' &&
+    (isCreator || (Boolean(user) && hasJoined && !surveyClosed));
 
   const attendingCount = event.participants?.filter((p) => p.status === 'attending').length || 0;
   const pendingCount = event.participants?.filter((p) => p.status === 'pending').length || 0;
@@ -308,15 +403,17 @@ export function EventDetailPage() {
 
   return (
     <PageContainer>
-      <div className="mb-4">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1 text-sm text-ds-text-muted hover:text-ds-text underline"
-        >
-          <IconArrowLeft size={16} />
-          <span>予定一覧に戻る</span>
-        </Link>
-      </div>
+      {user && (
+        <div className="mb-4">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1 text-sm text-ds-text-muted hover:text-ds-text underline"
+          >
+            <IconArrowLeft size={16} />
+            <span>予定一覧に戻る</span>
+          </Link>
+        </div>
+      )}
 
       <Panel className="p-5 sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -358,11 +455,21 @@ export function EventDetailPage() {
 
         {event.has_ogp_image && (
           <div className="mt-4">
-            <img
-              src={eventOGPImageUrl(event.id, event.updated_at)}
-              alt="OGP画像"
-              className="max-w-full h-auto rounded-ds-md border-[0.5px] border-ds-border"
-            />
+            {event.login_required ? (
+              privateImageUrl && (
+                <img
+                  src={privateImageUrl}
+                  alt="OGP画像"
+                  className="max-w-full h-auto rounded-ds-md border-[0.5px] border-ds-border"
+                />
+              )
+            ) : (
+              <img
+                src={eventOGPImageUrl(event.id, event.updated_at)}
+                alt="OGP画像"
+                className="max-w-full h-auto rounded-ds-md border-[0.5px] border-ds-border"
+              />
+            )}
           </div>
         )}
 
@@ -504,6 +611,10 @@ export function EventDetailPage() {
             <div className="mt-4 flex items-center gap-3">
               {surveyClosed ? (
                 <span className="text-xs text-ds-text-muted">回答受付は終了しました</span>
+              ) : !user ? (
+                <Button variant="primary" size="sm" onClick={() => setLoginPromptOpen(true)}>
+                  参加
+                </Button>
               ) : hasJoined ? (
                 <Button variant="ghost" size="sm" disabled={joining} onClick={handleLeave}>
                   参加を取り消す
@@ -521,42 +632,49 @@ export function EventDetailPage() {
           {event.status === 'active' && !isExpired && (
             <Panel className="mt-6 p-5 sm:p-6">
               {!isCreator && (
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <div className="grid w-full grid-cols-3 gap-1 rounded-ds-md border-[0.5px] border-ds-border bg-ds-surface-hover p-1">
-                    {(
-                      [
-                        { value: 'attending', label: '参加' },
-                        { value: 'pending', label: '検討中' },
-                        { value: 'declined', label: '不参加' },
-                      ] as const
-                    ).map((opt) => {
-                      const active = event.current_user_status === opt.value;
-                      return (
-                        <Button
-                          key={opt.value}
-                          type="button"
-                          variant={active ? 'primary' : 'ghost'}
-                          size="sm"
-                          disabled={joining}
-                          onClick={() => handleJoin(opt.value)}
-                        >
-                          {opt.label}
-                        </Button>
-                      );
-                    })}
+                <>
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <div className="grid w-full grid-cols-3 gap-1 rounded-ds-md border-[0.5px] border-ds-border bg-ds-surface-hover p-1">
+                      {(
+                        [
+                          { value: 'attending', label: '参加' },
+                          { value: 'pending', label: '検討中' },
+                          { value: 'declined', label: '不参加' },
+                        ] as const
+                      ).map((opt) => {
+                        const active = event.current_user_status === opt.value;
+                        return (
+                          <Button
+                            key={opt.value}
+                            type="button"
+                            variant={active ? 'primary' : 'ghost'}
+                            size="sm"
+                            disabled={joining}
+                            onClick={() => handleJoin(opt.value)}
+                          >
+                            {opt.label}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                    {event.current_user_status && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={joining}
+                        onClick={handleLeave}
+                      >
+                        回答を取り消す
+                      </Button>
+                    )}
                   </div>
-                  {event.current_user_status && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={joining}
-                      onClick={handleLeave}
-                    >
-                      回答を取り消す
-                    </Button>
+                  {!user && (
+                    <p className="mt-3 text-xs text-ds-text-muted">
+                      参加表明にはMisskeyアカウントでのログインが必要です
+                    </p>
                   )}
-                </div>
+                </>
               )}
 
               {!isCreator && event.current_user_status && (
@@ -656,6 +774,7 @@ export function EventDetailPage() {
           onConfirm={handleFinalize}
         />
       )}
+      <LoginPromptDialog open={loginPromptOpen} onClose={closeLoginPrompt} />
     </PageContainer>
   );
 }

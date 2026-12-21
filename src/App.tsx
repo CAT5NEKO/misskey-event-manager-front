@@ -15,7 +15,7 @@ import { UserManagePage } from '@features/admin/pages/UserManagePage';
 import { EventManagePage } from '@features/admin/pages/EventManagePage';
 import { AuditLogsPage } from '@features/admin/pages/AuditLogsPage';
 import { AdminSettingsPage } from '@features/admin/pages/AdminSettingsPage';
-import { AppLayout, DialogProvider } from '@design-system/index';
+import { AppLayout, DialogProvider, PublicLayout } from '@design-system/index';
 
 function ProtectedLayout() {
   const { user, loading } = useAuth();
@@ -23,6 +23,25 @@ function ProtectedLayout() {
   if (loading) return <LoadingSpinner fullPage />;
   if (!user) {
     return <Navigate to="/login" state={{ reason: 'セッションの有効期限が切れました' }} />;
+  }
+
+  return (
+    <AppLayout>
+      <Outlet />
+    </AppLayout>
+  );
+}
+
+function PublicEventLayout() {
+  const { user, loading } = useAuth();
+
+  if (loading) return <LoadingSpinner fullPage />;
+  if (!user) {
+    return (
+      <PublicLayout>
+        <Outlet />
+      </PublicLayout>
+    );
   }
 
   return (
@@ -53,10 +72,12 @@ function AppRoutes() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/auth/callback" element={<CallbackPage />} />
+      <Route element={<PublicEventLayout />}>
+        <Route path="/events/:id" element={<EventDetailPage />} />
+      </Route>
       <Route element={<ProtectedLayout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/events/new" element={<CreateEditEventPage />} />
-        <Route path="/events/:id" element={<EventDetailPage />} />
         <Route path="/events/:id/edit" element={<CreateEditEventPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route element={<AdminLayoutRoute />}>

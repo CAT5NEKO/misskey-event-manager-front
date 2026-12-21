@@ -33,9 +33,10 @@ export interface Event {
   notes: string | null;
   event_date: string | null;
   deadline: string | null;
-  notification_timing: number[];
+  notification_timing?: number[];
   status: string;
   link_only: boolean;
+  login_required: boolean;
   schedule_mode: ScheduleMode;
   candidate_dates: string[];
   has_ogp_image?: boolean;
@@ -54,7 +55,7 @@ export interface Participant {
   event_id: string;
   user_id: string;
   status: 'attending' | 'declined' | 'pending';
-  comment: string | null;
+  comment?: string | null;
   created_at: string;
   updated_at: string;
   user?: User;
@@ -126,6 +127,7 @@ export interface CreateEventInput {
   deadline?: string;
   notification_timing?: number[];
   link_only?: boolean;
+  login_required?: boolean;
   schedule_mode?: ScheduleMode;
   candidate_dates?: string[];
   marks?: AvailabilityMark[];
@@ -141,6 +143,7 @@ export interface UpdateEventInput {
   notification_timing?: number[];
   status?: string;
   link_only?: boolean;
+  login_required?: boolean;
   candidate_dates?: string[];
   marks?: AvailabilityMark[];
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@features/auth/hooks/useAuth';
 import { Button, Spinner } from '@design-system/index';
+import { MIAUTH_REDIRECT_KEY, sanitizeInternalRedirect } from '../lib/redirect';
 
 export function CallbackPage() {
   const [searchParams] = useSearchParams();
@@ -19,11 +20,13 @@ export function CallbackPage() {
     const storedSession = localStorage.getItem('miauth_session_id') || '';
     const csrfToken = localStorage.getItem('miauth_csrf_token') || '';
     const isAdd = localStorage.getItem('miauth_is_add') === '1';
+    const redirect = sanitizeInternalRedirect(localStorage.getItem(MIAUTH_REDIRECT_KEY));
 
     const clearPending = () => {
       localStorage.removeItem('miauth_session_id');
       localStorage.removeItem('miauth_csrf_token');
       localStorage.removeItem('miauth_is_add');
+      localStorage.removeItem(MIAUTH_REDIRECT_KEY);
     };
 
     if (!session || !storedSession || storedSession !== session) {
@@ -44,7 +47,7 @@ export function CallbackPage() {
     cb(session, csrfToken)
       .then(() => {
         clearPending();
-        navigate(isAdd ? '/settings' : '/');
+        navigate(isAdd ? '/settings' : (redirect ?? '/'));
       })
       .catch((err) => {
         clearPending();

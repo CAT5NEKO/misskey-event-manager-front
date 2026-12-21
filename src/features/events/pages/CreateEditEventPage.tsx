@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { IconArrowsLeftRight, IconCalendar } from '@tabler/icons-react';
-import { api, eventOGPImageUrl } from '@shared/api/client';
+import { api, apiBlob } from '@shared/api/client';
 import { useAuth } from '@features/auth/hooks/useAuth';
 import type {
   AvailabilityMark,
@@ -82,6 +82,7 @@ export function CreateEditEventPage() {
   const [timingUnit, setTimingUnit] = useState('60');
   const [status, setStatus] = useState('active');
   const [linkOnly, setLinkOnly] = useState(false);
+  const [loginRequired, setLoginRequired] = useState(false);
   const [scheduleMode, setScheduleMode] = useState<ScheduleMode>('normal');
   const [candidateDates, setCandidateDates] = useState<string[]>([]);
   const [initialCandidateDates, setInitialCandidateDates] = useState<string[]>([]);
@@ -101,6 +102,7 @@ export function CreateEditEventPage() {
   const [ogpError, setOgpError] = useState('');
   const [ogpFile, setOgpFile] = useState<File | null>(null);
   const [ogpPreviewUrl, setOgpPreviewUrl] = useState<string | null>(null);
+  const [ogpExistingUrl, setOgpExistingUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mountedRef = useRef(true);
 
@@ -130,6 +132,28 @@ export function CreateEditEventPage() {
   );
 
   useEffect(() => {
+    if (!isEdit || !id || !ogpHasImage) {
+      setOgpExistingUrl(null);
+      return;
+    }
+    let active = true;
+    let objectUrl: string | null = null;
+    apiBlob(`/events/${id}/image`)
+      .then((blob) => {
+        if (!active) return;
+        objectUrl = URL.createObjectURL(blob);
+        setOgpExistingUrl(objectUrl);
+      })
+      .catch(() => {
+        if (active) setOgpExistingUrl(null);
+      });
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [isEdit, id, ogpHasImage, ogpVersion]);
+
+  useEffect(() => {
     mountedRef.current = true;
     if (isEdit && id) {
       setFetchingEvent(true);
@@ -145,6 +169,7 @@ export function CreateEditEventPage() {
           setNotifTiming(e.notification_timing ?? []);
           setStatus(e.status);
           setLinkOnly(e.link_only ?? false);
+          setLoginRequired(e.login_required ?? false);
           setOgpHasImage(Boolean(e.has_ogp_image));
           setScheduleMode(e.schedule_mode ?? 'normal');
           setCreatorId(e.creator_id);
@@ -366,6 +391,7 @@ export function CreateEditEventPage() {
           notification_timing: timing,
           status,
           link_only: linkOnly,
+          login_required: loginRequired,
         };
         if (scheduleMode !== 'ambiguous') {
           payload.event_date = eventDate ? new Date(eventDate).toISOString() : null;
@@ -383,6 +409,7 @@ export function CreateEditEventPage() {
           deadline: deadline ? new Date(deadline).toISOString() : undefined,
           ...(timing.length > 0 ? { notification_timing: timing } : {}),
           link_only: linkOnly,
+          login_required: loginRequired,
           schedule_mode: scheduleMode,
         };
         if (scheduleMode === 'ambiguous') {
@@ -472,11 +499,13 @@ export function CreateEditEventPage() {
               />
               {isEdit && ogpHasImage && (
                 <div className="space-y-3">
-                  <img
-                    src={eventOGPImageUrl(id!, ogpVersion)}
-                    alt="OGP画像プレビュー"
-                    className="max-w-full h-auto rounded-ds-md border-[0.5px] border-ds-border"
-                  />
+                  {ogpExistingUrl && (
+                    <img
+                      src={ogpExistingUrl}
+                      alt="OGP画像プレビュー"
+                      className="max-w-full h-auto rounded-ds-md border-[0.5px] border-ds-border"
+                    />
+                  )}
                   <Button
                     type="button"
                     variant="danger-ghost"
@@ -887,7 +916,14 @@ export function CreateEditEventPage() {
                   checked={linkOnly}
                   onChange={setLinkOnly}
                   label="リンクでのみ公開する"
-                  description="オンにすると募集中一覧に表示されず、リンクを知っている人のみ参加できます"
+                  description="オンにすると募集中一覧に表示されず、リンクを知っている人のみ閲覧できます"
+                />
+
+                <Switch
+                  checked={loginRequired}
+                  onChange={setLoginRequired}
+                  label="ログインユーザーのみ閲覧可能にする"
+                  description="オンにすると、リンクを知っていてもログインしないとイベントを閲覧できません"
                 />
 
                 {isEdit && (
