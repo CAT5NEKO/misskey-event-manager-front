@@ -33,6 +33,7 @@ export interface Event {
   description: string | null;
   location: string | null;
   notes: string | null;
+  contact_url?: string | null;
   event_date: string | null;
   deadline: string | null;
   notification_timing?: number[];
@@ -125,6 +126,7 @@ export interface CreateEventInput {
   description?: string;
   location?: string;
   notes?: string;
+  contact_url?: string | null;
   event_date?: string;
   deadline?: string;
   notification_timing?: number[];
@@ -140,6 +142,7 @@ export interface UpdateEventInput {
   description?: string | null;
   location?: string | null;
   notes?: string | null;
+  contact_url?: string | null;
   event_date?: string | null;
   deadline?: string | null;
   notification_timing?: number[];

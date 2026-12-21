@@ -13,6 +13,16 @@ export function mapsSearchUrl(location: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location.trim())}`;
 }
 
+export function externalHost(value: string): string | null {
+  const url = toExternalUrl(value);
+  if (!url) return null;
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return null;
+  }
+}
+
 export function containsHttpUrl(value: string): boolean {
   return /https?:\/\/\S+/i.test(value);
 }
