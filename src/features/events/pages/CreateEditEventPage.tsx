@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent 
 import { useNavigate, useParams } from 'react-router-dom';
 import { IconArrowsLeftRight, IconCalendar } from '@tabler/icons-react';
 import { api, apiBlob } from '@shared/api/client';
+import { EVENT_STATUS, SCHEDULE_MODE } from '@shared/constants';
 import { useAuth } from '@features/auth/hooks/useAuth';
 import type {
   AvailabilityMark,
@@ -46,9 +47,9 @@ import {
 } from '../lib/schedule';
 
 const statusTabs = [
-  { value: 'active', label: '募集中' },
-  { value: 'cancelled', label: '中止' },
-  { value: 'completed', label: '終了' },
+  { value: EVENT_STATUS.ACTIVE, label: '募集中' },
+  { value: EVENT_STATUS.CANCELLED, label: '中止' },
+  { value: EVENT_STATUS.COMPLETED, label: '終了' },
 ];
 
 const timingPresets = [
@@ -80,10 +81,10 @@ export function CreateEditEventPage() {
   const [notifTiming, setNotifTiming] = useState<number[]>([]);
   const [customTiming, setCustomTiming] = useState('');
   const [timingUnit, setTimingUnit] = useState('60');
-  const [status, setStatus] = useState('active');
+  const [status, setStatus] = useState<string>(EVENT_STATUS.ACTIVE);
   const [linkOnly, setLinkOnly] = useState(false);
   const [loginRequired, setLoginRequired] = useState(false);
-  const [scheduleMode, setScheduleMode] = useState<ScheduleMode>('normal');
+  const [scheduleMode, setScheduleMode] = useState<ScheduleMode>(SCHEDULE_MODE.NORMAL);
   const [candidateDates, setCandidateDates] = useState<string[]>([]);
   const [initialCandidateDates, setInitialCandidateDates] = useState<string[]>([]);
   const [marksByDate, setMarksByDate] = useState<Record<string, AvailabilityMark>>({});
@@ -119,8 +120,8 @@ export function CreateEditEventPage() {
   const isCreator = !isEdit || user?.id === creatorId;
   const deadlineIsFuture = Boolean(deadline && new Date(deadline) > new Date());
   const canEditCandidates =
-    scheduleMode === 'ambiguous' &&
-    (!isEdit || (status === 'active' && !finalizedAt && deadlineIsFuture));
+    scheduleMode === SCHEDULE_MODE.AMBIGUOUS &&
+    (!isEdit || (status === EVENT_STATUS.ACTIVE && !finalizedAt && deadlineIsFuture));
   const canEditOwnMarks = isCreator && canEditCandidates;
   const pastCandidateCount = candidateDates.filter((d) => d < tomorrowISODate()).length;
 
@@ -171,7 +172,7 @@ export function CreateEditEventPage() {
           setLinkOnly(e.link_only ?? false);
           setLoginRequired(e.login_required ?? false);
           setOgpHasImage(Boolean(e.has_ogp_image));
-          setScheduleMode(e.schedule_mode ?? 'normal');
+          setScheduleMode(e.schedule_mode ?? SCHEDULE_MODE.NORMAL);
           setCreatorId(e.creator_id);
           setFinalizedAt(e.finalized_at ?? null);
           const rawDates = e.candidate_dates ?? [];
@@ -211,7 +212,7 @@ export function CreateEditEventPage() {
     const now = new Date();
     const evDate = eventDate ? new Date(eventDate) : null;
     const dlDate = deadline ? new Date(deadline) : null;
-    if (scheduleMode === 'ambiguous') {
+    if (scheduleMode === SCHEDULE_MODE.AMBIGUOUS) {
       if (candidateDates.length === 0) {
         add('候補日', '候補日を1日以上選択してください');
       } else if (candidateDates.length > MAX_CANDIDATE_DATES) {
@@ -393,7 +394,7 @@ export function CreateEditEventPage() {
           link_only: linkOnly,
           login_required: loginRequired,
         };
-        if (scheduleMode !== 'ambiguous') {
+        if (scheduleMode !== SCHEDULE_MODE.AMBIGUOUS) {
           payload.event_date = eventDate ? new Date(eventDate).toISOString() : null;
         } else if (canEditCandidates) {
           payload.candidate_dates = candidateDates;
@@ -412,7 +413,7 @@ export function CreateEditEventPage() {
           login_required: loginRequired,
           schedule_mode: scheduleMode,
         };
-        if (scheduleMode === 'ambiguous') {
+        if (scheduleMode === SCHEDULE_MODE.AMBIGUOUS) {
           payload.candidate_dates = candidateDates;
           payload.marks = marks;
         } else {
@@ -569,9 +570,9 @@ export function CreateEditEventPage() {
               <button
                 type="button"
                 disabled={isEdit}
-                aria-pressed={scheduleMode === 'normal'}
-                onClick={() => setScheduleMode('normal')}
-                className={modeCardClass(scheduleMode === 'normal')}
+                aria-pressed={scheduleMode === SCHEDULE_MODE.NORMAL}
+                onClick={() => setScheduleMode(SCHEDULE_MODE.NORMAL)}
+                className={modeCardClass(scheduleMode === SCHEDULE_MODE.NORMAL)}
               >
                 <span className="block text-sm font-medium text-ds-text">単一日程で調整</span>
                 <span className="mt-1 block text-xs text-ds-text-muted">
@@ -581,9 +582,9 @@ export function CreateEditEventPage() {
               <button
                 type="button"
                 disabled={isEdit}
-                aria-pressed={scheduleMode === 'ambiguous'}
-                onClick={() => setScheduleMode('ambiguous')}
-                className={modeCardClass(scheduleMode === 'ambiguous')}
+                aria-pressed={scheduleMode === SCHEDULE_MODE.AMBIGUOUS}
+                onClick={() => setScheduleMode(SCHEDULE_MODE.AMBIGUOUS)}
+                className={modeCardClass(scheduleMode === SCHEDULE_MODE.AMBIGUOUS)}
               >
                 <span className="block text-sm font-medium text-ds-text">候補日で出欠調整</span>
                 <span className="mt-1 block text-xs text-ds-text-muted">
@@ -595,7 +596,7 @@ export function CreateEditEventPage() {
               <p className="text-xs text-ds-text-muted">作成後にモードは変更できません。</p>
             )}
 
-            {scheduleMode === 'ambiguous' ? (
+            {scheduleMode === SCHEDULE_MODE.AMBIGUOUS ? (
               <>
                 {canEditCandidates ? (
                   <div className="space-y-3">
@@ -750,7 +751,7 @@ export function CreateEditEventPage() {
                       <p className="text-xs text-ds-text-muted">
                         {finalizedAt
                           ? '日程が確定済みのため候補日は変更できません。'
-                          : status !== 'active'
+                          : status !== EVENT_STATUS.ACTIVE
                             ? '終了または中止のため候補日は変更できません。'
                             : '回答期限を過ぎているため候補日は変更できません。'}
                       </p>

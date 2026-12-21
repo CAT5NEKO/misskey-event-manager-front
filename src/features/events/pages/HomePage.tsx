@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '@shared/api/client';
+import { PARTICIPANT_STATUS, SCHEDULE_MODE } from '@shared/constants';
 import type { Event, EventLimitInfo } from '@shared/types';
 import {
   Badge,
@@ -18,9 +19,9 @@ import { useMediaQuery } from '@shared/hooks/useMediaQuery';
 import { formatDateOnly, getEventStatus } from '../lib/schedule';
 
 function getUserStatus(status: string): { label: string; tone: BadgeTone } {
-  if (status === 'attending') return { label: '参加', tone: 'success' };
-  if (status === 'pending') return { label: '検討中', tone: 'warning' };
-  if (status === 'declined') return { label: '不参加', tone: 'danger' };
+  if (status === PARTICIPANT_STATUS.ATTENDING) return { label: '参加', tone: 'success' };
+  if (status === PARTICIPANT_STATUS.PENDING) return { label: '検討中', tone: 'warning' };
+  if (status === PARTICIPANT_STATUS.DECLINED) return { label: '不参加', tone: 'danger' };
   return { label: status, tone: 'neutral' };
 }
 
@@ -160,7 +161,7 @@ export function HomePage() {
                         {event.event_date && (
                           <span>
                             予定日:{' '}
-                            {event.schedule_mode === 'ambiguous' && event.finalized_at
+                            {event.schedule_mode === SCHEDULE_MODE.AMBIGUOUS && event.finalized_at
                               ? formatDateOnly(event.event_date)
                               : formatDate(event.event_date)}
                           </span>

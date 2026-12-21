@@ -13,6 +13,8 @@ export interface User {
 }
 
 export type ScheduleMode = 'normal' | 'ambiguous';
+export type EventStatus = 'active' | 'cancelled' | 'completed';
+export type ParticipantStatus = 'attending' | 'declined' | 'pending';
 export type AvailabilityMark = '' | 'o' | 't' | 'x';
 
 export interface Availability {
@@ -34,7 +36,7 @@ export interface Event {
   event_date: string | null;
   deadline: string | null;
   notification_timing?: number[];
-  status: string;
+  status: EventStatus;
   link_only: boolean;
   login_required: boolean;
   schedule_mode: ScheduleMode;
@@ -54,7 +56,7 @@ export interface Participant {
   id: string;
   event_id: string;
   user_id: string;
-  status: 'attending' | 'declined' | 'pending';
+  status: ParticipantStatus;
   comment?: string | null;
   created_at: string;
   updated_at: string;

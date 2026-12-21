@@ -11,6 +11,7 @@ import {
   IconTrash,
 } from '@tabler/icons-react';
 import { ApiError, api, apiBlob, eventOGPImageUrl } from '@shared/api/client';
+import { EVENT_STATUS, PARTICIPANT_STATUS, SCHEDULE_MODE } from '@shared/constants';
 import { useAuth } from '@features/auth/hooks/useAuth';
 import type { AvailabilityMark, Event } from '@shared/types';
 import {
@@ -42,9 +43,9 @@ import {
 } from '../lib/schedule';
 
 function getParticipantStatus(status: string): { label: string; tone: BadgeTone } {
-  if (status === 'attending') return { label: '参加', tone: 'success' };
-  if (status === 'pending') return { label: '検討中', tone: 'warning' };
-  if (status === 'declined') return { label: '不参加', tone: 'danger' };
+  if (status === PARTICIPANT_STATUS.ATTENDING) return { label: '参加', tone: 'success' };
+  if (status === PARTICIPANT_STATUS.PENDING) return { label: '検討中', tone: 'warning' };
+  if (status === PARTICIPANT_STATUS.DECLINED) return { label: '不参加', tone: 'danger' };
   return { label: status, tone: 'neutral' };
 }
 
@@ -325,7 +326,10 @@ export function EventDetailPage() {
       confirmLabel: '中止にする',
     });
     if (!ok) return;
-    await api(`/events/${id}`, { method: 'PUT', body: JSON.stringify({ status: 'cancelled' }) });
+    await api(`/events/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ status: EVENT_STATUS.CANCELLED }),
+    });
     fetchEvent();
   };
 
@@ -385,8 +389,9 @@ export function EventDetailPage() {
   const candidateDates = event.candidate_dates ?? [];
   const locationText = event.location?.trim() ?? '';
   const locationExternal = locationText ? toExternalUrl(locationText) : null;
-  const isSurvey = event.schedule_mode === 'ambiguous' && !event.finalized_at;
-  const isFinalizedAmbiguous = event.schedule_mode === 'ambiguous' && Boolean(event.finalized_at);
+  const isSurvey = event.schedule_mode === SCHEDULE_MODE.AMBIGUOUS && !event.finalized_at;
+  const isFinalizedAmbiguous =
+    event.schedule_mode === SCHEDULE_MODE.AMBIGUOUS && Boolean(event.finalized_at);
   const isExpired = isEventExpired(event);
   const statusInfo = getEventStatus(event);
   const myParticipant = event.participants?.find((p) => p.user_id === user?.id);
@@ -394,12 +399,15 @@ export function EventDetailPage() {
   const surveyClosed = Boolean(event.deadline && new Date(event.deadline) < new Date());
   const canEditMarks =
     isSurvey &&
-    event.status === 'active' &&
+    event.status === EVENT_STATUS.ACTIVE &&
     (isCreator || (Boolean(user) && hasJoined && !surveyClosed));
 
-  const attendingCount = event.participants?.filter((p) => p.status === 'attending').length || 0;
-  const pendingCount = event.participants?.filter((p) => p.status === 'pending').length || 0;
-  const declinedCount = event.participants?.filter((p) => p.status === 'declined').length || 0;
+  const attendingCount =
+    event.participants?.filter((p) => p.status === PARTICIPANT_STATUS.ATTENDING).length || 0;
+  const pendingCount =
+    event.participants?.filter((p) => p.status === PARTICIPANT_STATUS.PENDING).length || 0;
+  const declinedCount =
+    event.participants?.filter((p) => p.status === PARTICIPANT_STATUS.DECLINED).length || 0;
 
   return (
     <PageContainer>
@@ -437,7 +445,7 @@ export function EventDetailPage() {
               </ButtonLink>
             )}
 
-            {(isCreator || isAdmin) && event.status === 'active' && (
+            {(isCreator || isAdmin) && event.status === EVENT_STATUS.ACTIVE && (
               <Button variant="secondary" size="sm" onClick={handleCancel}>
                 <IconBan size={16} />
                 <span>中止</span>
@@ -585,7 +593,7 @@ export function EventDetailPage() {
         <Panel className="mt-6 p-5 sm:p-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <h2 className="text-base font-bold text-ds-text">出欠表</h2>
-            {isCreator && event.status === 'active' && (
+            {isCreator && event.status === EVENT_STATUS.ACTIVE && (
               <Button
                 variant="primary"
                 size="sm"
@@ -607,7 +615,7 @@ export function EventDetailPage() {
             />
           </div>
 
-          {!isCreator && event.status === 'active' && (
+          {!isCreator && event.status === EVENT_STATUS.ACTIVE && (
             <div className="mt-4 flex items-center gap-3">
               {surveyClosed ? (
                 <span className="text-xs text-ds-text-muted">回答受付は終了しました</span>
@@ -629,7 +637,7 @@ export function EventDetailPage() {
         </Panel>
       ) : (
         <>
-          {event.status === 'active' && !isExpired && (
+          {event.status === EVENT_STATUS.ACTIVE && !isExpired && (
             <Panel className="mt-6 p-5 sm:p-6">
               {!isCreator && (
                 <>
@@ -637,9 +645,9 @@ export function EventDetailPage() {
                     <div className="grid w-full grid-cols-3 gap-1 rounded-ds-md border-[0.5px] border-ds-border bg-ds-surface-hover p-1">
                       {(
                         [
-                          { value: 'attending', label: '参加' },
-                          { value: 'pending', label: '検討中' },
-                          { value: 'declined', label: '不参加' },
+                          { value: PARTICIPANT_STATUS.ATTENDING, label: '参加' },
+                          { value: PARTICIPANT_STATUS.PENDING, label: '検討中' },
+                          { value: PARTICIPANT_STATUS.DECLINED, label: '不参加' },
                         ] as const
                       ).map((opt) => {
                         const active = event.current_user_status === opt.value;

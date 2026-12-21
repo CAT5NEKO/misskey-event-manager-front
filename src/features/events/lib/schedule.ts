@@ -1,4 +1,5 @@
 import type { BadgeTone } from '@design-system/index';
+import { EVENT_STATUS, SCHEDULE_MODE } from '@shared/constants';
 import type { AvailabilityMark, Event } from '@shared/types';
 
 export const MARK_ORDER: AvailabilityMark[] = ['', 'o', 't', 'x'];
@@ -145,7 +146,7 @@ export function groupCandidateDatesByMonth(dates: string[]): CandidateMonthGroup
 }
 
 export function effectiveExpiry(event: Event): string | null {
-  if (event.schedule_mode === 'ambiguous') {
+  if (event.schedule_mode === SCHEDULE_MODE.AMBIGUOUS) {
     if (event.finalized_at) return event.event_date;
     return null;
   }
@@ -153,7 +154,7 @@ export function effectiveExpiry(event: Event): string | null {
 }
 
 export function isEventExpired(event: Event): boolean {
-  if (event.status !== 'active') return true;
+  if (event.status !== EVENT_STATUS.ACTIVE) return true;
   const expiry = effectiveExpiry(event);
   return Boolean(expiry && new Date(expiry) < new Date());
 }
@@ -161,15 +162,15 @@ export function isEventExpired(event: Event): boolean {
 export type EventPhase = 'recruiting' | 'needs_finalize' | 'confirmed' | 'past' | 'cancelled';
 
 export function eventPhase(event: Event, now: Date = new Date()): EventPhase {
-  if (event.status === 'cancelled') return 'cancelled';
-  if (event.status === 'completed') return 'past';
+  if (event.status === EVENT_STATUS.CANCELLED) return 'cancelled';
+  if (event.status === EVENT_STATUS.COMPLETED) return 'past';
   const nowTime = now.getTime();
   const deadline = event.deadline ? new Date(event.deadline) : null;
   const eventDate = event.event_date ? new Date(event.event_date) : null;
   const deadlinePassed = Boolean(deadline && deadline.getTime() <= nowTime);
   const eventDatePassed = Boolean(eventDate && eventDate.getTime() <= nowTime);
 
-  if (event.schedule_mode === 'ambiguous') {
+  if (event.schedule_mode === SCHEDULE_MODE.AMBIGUOUS) {
     if (!event.finalized_at) {
       return deadlinePassed ? 'needs_finalize' : 'recruiting';
     }
