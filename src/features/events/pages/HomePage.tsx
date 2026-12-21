@@ -35,6 +35,8 @@ function formatDate(date: string | null) {
   });
 }
 
+const PAGE_SIZE = 5;
+
 export function HomePage() {
   const [events, setEvents] = useState<Event[]>([]);
   const [total, setTotal] = useState(0);
@@ -64,7 +66,7 @@ export function HomePage() {
       total_count: number;
       event_limit?: EventLimitInfo;
       pending_finalize_count?: number;
-    }>(`/events?page=${page}&limit=5&filter=${filter}&participating=${participating}`)
+    }>(`/events?page=${page}&limit=${PAGE_SIZE}&filter=${filter}&participating=${participating}`)
       .then((res) => {
         if (!active) return;
         const pending = res.pending_finalize_count || 0;
@@ -184,12 +186,12 @@ export function HomePage() {
         </div>
       )}
 
-      {total > 5 && (
+      {total > PAGE_SIZE && (
         <div className="mt-6">
           <Pagination
             total={total}
             page={page}
-            pageSize={5}
+            pageSize={PAGE_SIZE}
             onPageChange={setPage}
             showPageNumbers
           />
