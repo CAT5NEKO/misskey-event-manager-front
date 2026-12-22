@@ -240,9 +240,7 @@ export function ProfilePage() {
         emptyMessage="過去の予定はありません。"
       />
 
-      <p className="mt-4 text-xs text-ds-text-muted">
-        リンク共有専用のイベントは表示されません。
-      </p>
+      <p className="mt-4 text-xs text-ds-text-muted">リンク共有専用のイベントは表示されません。</p>
     </PageContainer>
   );
 }

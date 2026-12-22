@@ -125,9 +125,7 @@ export function ScheduleAvailabilityTable({
                     <div className="flex items-center gap-2">
                       <UserLink
                         user={
-                          user
-                            ? { id: a.user_id, name: user.name, avatar_url: user.avatar }
-                            : null
+                          user ? { id: a.user_id, name: user.name, avatar_url: user.avatar } : null
                         }
                       >
                         {isCreator && <Badge tone="neutral">作成者</Badge>}

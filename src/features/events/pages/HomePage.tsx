@@ -143,10 +143,7 @@ export function HomePage() {
           {events.map((event) => {
             const statusInfo = getEventStatus(event);
             return (
-              <Panel
-                key={event.id}
-                className="p-4 transition-colors hover:border-ds-border-strong"
-              >
+              <Panel key={event.id} className="p-4 transition-colors hover:border-ds-border-strong">
                 <Link
                   to={`/events/${event.id}`}
                   className="group block transition-opacity hover:opacity-90"

@@ -10,12 +10,8 @@ describe('countProfileBioChars', () => {
   });
 
   it('compares the 200 character boundary by code point', () => {
-    expect(countProfileBioChars('あ'.repeat(PROFILE_BIO_MAX_LENGTH))).toBe(
-      PROFILE_BIO_MAX_LENGTH,
-    );
-    expect(countProfileBioChars('😀'.repeat(PROFILE_BIO_MAX_LENGTH))).toBe(
-      PROFILE_BIO_MAX_LENGTH,
-    );
+    expect(countProfileBioChars('あ'.repeat(PROFILE_BIO_MAX_LENGTH))).toBe(PROFILE_BIO_MAX_LENGTH);
+    expect(countProfileBioChars('😀'.repeat(PROFILE_BIO_MAX_LENGTH))).toBe(PROFILE_BIO_MAX_LENGTH);
     expect(countProfileBioChars('あ'.repeat(PROFILE_BIO_MAX_LENGTH + 1))).toBe(
       PROFILE_BIO_MAX_LENGTH + 1,
     );

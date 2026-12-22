@@ -2,14 +2,8 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@features/auth/hooks/useAuth';
 import { api } from '@shared/api/client';
-import {
-  getProfileSettings,
-  updateProfileSettings,
-} from '@features/settings/lib/settingsApi';
-import {
-  PROFILE_BIO_MAX_LENGTH,
-  countProfileBioChars,
-} from '@features/settings/lib/profileBio';
+import { getProfileSettings, updateProfileSettings } from '@features/settings/lib/settingsApi';
+import { PROFILE_BIO_MAX_LENGTH, countProfileBioChars } from '@features/settings/lib/profileBio';
 import {
   Badge,
   Button,
