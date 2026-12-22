@@ -71,11 +71,15 @@ function ProfileEventSection({
         </div>
       )}
       {events.length > 0 && hasMore && (
-        <div className="mt-4 flex justify-center">
-          <Button variant="secondary" size="sm" onClick={onLoadMore} disabled={loadingMore}>
-            {loadingMore ? '読み込み中...' : 'さらに読み込む'}
-          </Button>
-        </div>
+        <Button
+          variant="secondary"
+          fullWidth
+          className="mt-4"
+          onClick={onLoadMore}
+          disabled={loadingMore}
+        >
+          {loadingMore ? '読み込み中...' : 'さらに読み込む'}
+        </Button>
       )}
     </Panel>
   );
