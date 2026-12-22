@@ -185,9 +185,13 @@ export interface UserProfile {
   past_events: ProfileEvent[];
   upcoming_total: number;
   past_total: number;
-  upcoming_page: number;
-  past_page: number;
   page_size: number;
+}
+
+export interface ProfileEventPage {
+  events: ProfileEvent[];
+  total: number;
+  has_more: boolean;
 }
 
 export interface EventLimitInfo {

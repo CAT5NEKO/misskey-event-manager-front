@@ -2,25 +2,25 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { IconArrowLeft, IconExternalLink } from '@tabler/icons-react';
 import { api } from '@shared/api/client';
-import type { ProfileEvent, UserProfile } from '@shared/types';
+import type { ProfileEvent, ProfileEventPage, UserProfile } from '@shared/types';
 import { formatDateOnly, getEventStatus } from '@features/events/lib/schedule';
 import {
   Avatar,
   Badge,
+  Button,
   ButtonLink,
   PageContainer,
-  Pagination,
   Panel,
   Spinner,
+  useAlert,
 } from '@design-system/index';
 
 interface ProfileEventSectionProps {
   title: string;
   events: ProfileEvent[];
-  total: number;
-  page: number;
-  pageSize: number;
-  onPageChange: (page: number) => void;
+  hasMore: boolean;
+  loadingMore: boolean;
+  onLoadMore: () => void;
   emptyMessage: string;
 }
 
@@ -37,10 +37,9 @@ function formatProfileEventDate(event: ProfileEvent): string | null {
 function ProfileEventSection({
   title,
   events,
-  total,
-  page,
-  pageSize,
-  onPageChange,
+  hasMore,
+  loadingMore,
+  onLoadMore,
   emptyMessage,
 }: ProfileEventSectionProps) {
   return (
@@ -71,15 +70,12 @@ function ProfileEventSection({
           })}
         </div>
       )}
-      {total > pageSize && (
-        <Pagination
-          total={total}
-          page={page}
-          pageSize={pageSize}
-          onPageChange={onPageChange}
-          showPageNumbers
-          className="mt-4"
-        />
+      {events.length > 0 && hasMore && (
+        <div className="mt-4 flex justify-center">
+          <Button variant="secondary" size="sm" onClick={onLoadMore} disabled={loadingMore}>
+            {loadingMore ? '読み込み中...' : 'さらに読み込む'}
+          </Button>
+        </div>
       )}
     </Panel>
   );
@@ -88,26 +84,17 @@ function ProfileEventSection({
 export function ProfilePage() {
   const { id } = useParams<{ id: string }>();
   const profileUserId = id ?? '';
-  const [pages, setPages] = useState({
-    userId: profileUserId,
-    upcoming: 1,
-    past: 1,
-  });
-  const upcomingPage = pages.userId === profileUserId ? pages.upcoming : 1;
-  const pastPage = pages.userId === profileUserId ? pages.past : 1;
+  const alert = useAlert();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [loadingMore, setLoadingMore] = useState<'upcoming' | 'past' | null>(null);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setNotFound(false);
-    const params = new URLSearchParams({
-      upcoming_page: String(upcomingPage),
-      past_page: String(pastPage),
-    });
-    api<UserProfile>(`/users/${encodeURIComponent(profileUserId)}/profile?${params.toString()}`)
+    api<UserProfile>(`/users/${encodeURIComponent(profileUserId)}/profile`)
       .then((data) => {
         if (active) setProfile(data);
       })
@@ -120,14 +107,45 @@ export function ProfilePage() {
     return () => {
       active = false;
     };
-  }, [profileUserId, upcomingPage, pastPage]);
+  }, [profileUserId]);
 
-  const handleUpcomingPageChange = (nextPage: number) => {
-    setPages({ userId: profileUserId, upcoming: nextPage, past: pastPage });
-  };
-
-  const handlePastPageChange = (nextPage: number) => {
-    setPages({ userId: profileUserId, upcoming: upcomingPage, past: nextPage });
+  const handleLoadMore = async (type: 'upcoming' | 'past') => {
+    if (!profile || loadingMore) return;
+    setLoadingMore(type);
+    try {
+      const offset =
+        type === 'upcoming' ? profile.upcoming_events.length : profile.past_events.length;
+      const page = await api<ProfileEventPage>(
+        `/users/${encodeURIComponent(profile.id)}/profile/events?type=${type}&offset=${offset}`,
+      );
+      setProfile((current) => {
+        if (!current) return current;
+        if (type === 'upcoming') {
+          const existing = new Set(current.upcoming_events.map((event) => event.id));
+          const appended = page.events.filter((event) => !existing.has(event.id));
+          return {
+            ...current,
+            upcoming_events: [...current.upcoming_events, ...appended],
+            upcoming_total: page.total,
+          };
+        }
+        const existing = new Set(current.past_events.map((event) => event.id));
+        const appended = page.events.filter((event) => !existing.has(event.id));
+        return {
+          ...current,
+          past_events: [...current.past_events, ...appended],
+          past_total: page.total,
+        };
+      });
+    } catch (err) {
+      await alert({
+        title: 'エラー',
+        message: err instanceof Error ? err.message : '予定の読み込みに失敗しました',
+        tone: 'danger',
+      });
+    } finally {
+      setLoadingMore(null);
+    }
   };
 
   if (loading) {
@@ -204,19 +222,17 @@ export function ProfilePage() {
       <ProfileEventSection
         title="募集中の予定"
         events={profile.upcoming_events}
-        total={profile.upcoming_total}
-        page={profile.upcoming_page}
-        pageSize={profile.page_size}
-        onPageChange={handleUpcomingPageChange}
+        hasMore={profile.upcoming_events.length < profile.upcoming_total}
+        loadingMore={loadingMore === 'upcoming'}
+        onLoadMore={() => handleLoadMore('upcoming')}
         emptyMessage="募集中の予定はありません。"
       />
       <ProfileEventSection
         title="過去の予定"
         events={profile.past_events}
-        total={profile.past_total}
-        page={profile.past_page}
-        pageSize={profile.page_size}
-        onPageChange={handlePastPageChange}
+        hasMore={profile.past_events.length < profile.past_total}
+        loadingMore={loadingMore === 'past'}
+        onLoadMore={() => handleLoadMore('past')}
         emptyMessage="過去の予定はありません。"
       />
 
