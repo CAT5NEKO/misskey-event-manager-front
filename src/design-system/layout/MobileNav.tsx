@@ -38,8 +38,10 @@ export function MobileNav() {
   return (
     <nav
       aria-label="メインナビゲーション"
-      className="fixed inset-x-0 bottom-0 z-40 grid h-[var(--ds-bottom-nav-offset)] items-center border-t-[0.5px] border-ds-border bg-ds-surface pb-[env(safe-area-inset-bottom)] min-[501px]:hidden"
-      style={{ gridTemplateColumns: `repeat(${itemCount}, minmax(0, 1fr))` }}
+      className={cn(
+        'fixed inset-x-0 bottom-0 z-40 grid h-[var(--ds-bottom-nav-offset)] items-center border-t-[0.5px] border-ds-border bg-ds-surface pb-[env(safe-area-inset-bottom)] min-[501px]:hidden',
+        itemCount === 5 ? 'grid-cols-5' : 'grid-cols-4',
+      )}
     >
       <MobileNavLink
         to="/"
