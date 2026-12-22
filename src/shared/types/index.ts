@@ -158,6 +158,42 @@ export interface JoinEventInput {
   comment?: string;
 }
 
+export interface ProfileSettings {
+  bio: string;
+  hide_past_events: boolean;
+}
+
+export interface ProfileEvent {
+  id: string;
+  title: string;
+  event_date: string | null;
+  deadline: string | null;
+  status: EventStatus;
+  schedule_mode: ScheduleMode;
+  finalized_at: string | null;
+}
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  avatar_url: string | null;
+  misskey_username: string;
+  misskey_host: string;
+  bio: string;
+  misskey_profile_url: string;
+  upcoming_events: ProfileEvent[];
+  past_events: ProfileEvent[];
+  upcoming_total: number;
+  past_total: number;
+  page_size: number;
+}
+
+export interface ProfileEventPage {
+  events: ProfileEvent[];
+  total: number;
+  has_more: boolean;
+}
+
 export interface EventLimitInfo {
   max: number;
   current: number;

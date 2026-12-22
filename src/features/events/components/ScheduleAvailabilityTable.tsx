@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Avatar, Badge } from '@design-system/index';
+import { Badge } from '@design-system/index';
+import { UserLink } from '@features/profile/components/UserLink';
 import { cn } from '@design-system/lib/cn';
 import type { AvailabilityMark, Event } from '@shared/types';
 import { computeBestDates, formatCandidateDate, markSymbol, markTextClass } from '../lib/schedule';
@@ -122,11 +123,13 @@ export function ScheduleAvailabilityTable({
                     className="sticky left-0 z-10 border-b-[0.5px] border-r-[0.5px] border-ds-border bg-ds-surface px-2 py-2 text-left font-normal sm:px-3"
                   >
                     <div className="flex items-center gap-2">
-                      <Avatar src={user?.avatar} name={user?.name} size="sm" />
-                      <span className="min-w-0 truncate text-sm font-medium text-ds-text">
-                        {user?.name ?? 'Unknown'}
-                      </span>
-                      {isCreator && <Badge tone="neutral">作成者</Badge>}
+                      <UserLink
+                        user={
+                          user ? { id: a.user_id, name: user.name, avatar_url: user.avatar } : null
+                        }
+                      >
+                        {isCreator && <Badge tone="neutral">作成者</Badge>}
+                      </UserLink>
                     </div>
                   </th>
                   {dates.map((d, i) => {

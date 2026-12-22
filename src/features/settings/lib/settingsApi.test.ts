@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@shared/api/client';
 import type { User } from '@shared/types';
-import { updateNotifyOnEventDay } from './settingsApi';
+import { getProfileSettings, updateNotifyOnEventDay, updateProfileSettings } from './settingsApi';
 
 vi.mock('@shared/api/client', () => ({
   api: vi.fn(),
@@ -57,5 +57,42 @@ describe('updateNotifyOnEventDay', () => {
     mockedApi.mockRejectedValueOnce(new Error('更新に失敗しました'));
 
     await expect(updateNotifyOnEventDay(true)).rejects.toThrow('更新に失敗しました');
+  });
+});
+
+describe('profile settings API', () => {
+  beforeEach(() => {
+    mockedApi.mockReset();
+  });
+
+  it('loads profile settings from the profile settings endpoint', async () => {
+    const settings = { bio: 'こんにちは', hide_past_events: true };
+    mockedApi.mockResolvedValueOnce(settings);
+
+    const result = await getProfileSettings();
+
+    expect(result).toEqual(settings);
+    expect(mockedApi).toHaveBeenCalledWith('/auth/me/profile');
+  });
+
+  it('sends bio and hide_past_events to the profile settings endpoint', async () => {
+    const settings = { bio: '  updated  ', hide_past_events: false };
+    mockedApi.mockResolvedValueOnce(settings);
+
+    const result = await updateProfileSettings('  updated  ', false);
+
+    expect(result).toEqual(settings);
+    expect(mockedApi).toHaveBeenCalledWith('/auth/me/profile', {
+      method: 'PUT',
+      body: JSON.stringify({ bio: '  updated  ', hide_past_events: false }),
+    });
+  });
+
+  it('propagates profile update failures', async () => {
+    mockedApi.mockRejectedValueOnce(new Error('自己紹介文は200文字以内で入力してください'));
+
+    await expect(updateProfileSettings('x', false)).rejects.toThrow(
+      '自己紹介文は200文字以内で入力してください',
+    );
   });
 });

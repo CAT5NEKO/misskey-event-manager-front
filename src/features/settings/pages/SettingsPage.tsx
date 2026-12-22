@@ -2,14 +2,18 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@features/auth/hooks/useAuth';
 import { api } from '@shared/api/client';
+import { getProfileSettings, updateProfileSettings } from '@features/settings/lib/settingsApi';
+import { PROFILE_BIO_MAX_LENGTH, countProfileBioChars } from '@features/settings/lib/profileBio';
 import {
   Badge,
   Button,
   ButtonLink,
+  Info,
   PageContainer,
   PageHeader,
   Panel,
   Switch,
+  Textarea,
   useAlert,
   useConfirm,
 } from '@design-system/index';
@@ -31,12 +35,67 @@ export function SettingsPage() {
   const [deleting, setDeleting] = useState(false);
   const [savingNotificationSetting, setSavingNotificationSetting] = useState(false);
   const [allowSelfDelete, setAllowSelfDelete] = useState(true);
+  const [profileBio, setProfileBio] = useState('');
+  const [hidePastEvents, setHidePastEvents] = useState(false);
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileLoadError, setProfileLoadError] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileMessage, setProfileMessage] = useState<string | null>(null);
 
   useEffect(() => {
     api<{ allow_self_delete: boolean }>('/app/config')
       .then((r) => setAllowSelfDelete(r.allow_self_delete))
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    getProfileSettings()
+      .then((settings) => {
+        if (!active) return;
+        setProfileBio(settings.bio);
+        setHidePastEvents(settings.hide_past_events);
+      })
+      .catch(() => {
+        if (active) setProfileLoadError(true);
+      })
+      .finally(() => {
+        if (active) setProfileLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const profileBioCount = countProfileBioChars(profileBio);
+  const profileBioTooLong = profileBioCount > PROFILE_BIO_MAX_LENGTH;
+
+  const handleProfileSave = async () => {
+    if (profileBioTooLong) {
+      await alert({
+        title: 'エラー',
+        message: '自己紹介文は200文字以内で入力してください',
+        tone: 'danger',
+      });
+      return;
+    }
+    setSavingProfile(true);
+    setProfileMessage(null);
+    try {
+      const updated = await updateProfileSettings(profileBio, hidePastEvents);
+      setProfileBio(updated.bio);
+      setHidePastEvents(updated.hide_past_events);
+      setProfileMessage('プロフィールを保存しました');
+    } catch (err) {
+      await alert({
+        title: 'エラー',
+        message: err instanceof Error ? err.message : 'プロフィールの保存に失敗しました',
+        tone: 'danger',
+      });
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
   const handleLogout = async () => {
     await logout();
@@ -156,6 +215,75 @@ export function SettingsPage() {
               </div>
             )}
           </dl>
+        </Panel>
+
+        <Panel className="p-5 sm:p-6">
+          <h2 className="text-sm font-bold text-ds-text">プロフィール</h2>
+          <p className="mt-1 text-xs text-ds-text-muted">
+            自己紹介文はログイン済みの全ユーザーに表示されます。
+          </p>
+          {profileLoadError ? (
+            <Info tone="danger" className="mt-3">
+              プロフィール設定の読み込みに失敗しました。
+            </Info>
+          ) : (
+            <div className="mt-4 space-y-4">
+              <div>
+                <label
+                  htmlFor="profile-bio"
+                  className="mb-1.5 block text-sm font-medium text-ds-text"
+                >
+                  自己紹介文
+                </label>
+                <Textarea
+                  id="profile-bio"
+                  value={profileBio}
+                  onChange={(e) => {
+                    setProfileBio(e.target.value);
+                    setProfileMessage(null);
+                  }}
+                  disabled={profileLoading || savingProfile}
+                  rows={4}
+                  aria-invalid={profileBioTooLong}
+                  placeholder="好きなことや参加予定など"
+                />
+                <div className="mt-1 flex justify-end">
+                  <span
+                    className={`text-xs ${
+                      profileBioTooLong ? 'text-ds-danger-text' : 'text-ds-text-muted'
+                    }`}
+                  >
+                    {profileBioCount} / {PROFILE_BIO_MAX_LENGTH}
+                  </span>
+                </div>
+              </div>
+              <Switch
+                id="hide-past-events"
+                checked={hidePastEvents}
+                onChange={(checked) => {
+                  setHidePastEvents(checked);
+                  setProfileMessage(null);
+                }}
+                disabled={profileLoading || savingProfile}
+                label="過去のイベントを公開しない"
+                description="オンにすると、プロフィールに過去のイベントが表示されなくなります。リンク共有専用のイベントは常に表示されません。"
+              />
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  variant="primary"
+                  onClick={handleProfileSave}
+                  disabled={profileLoading || savingProfile}
+                >
+                  {savingProfile ? '保存中...' : 'プロフィールを保存'}
+                </Button>
+                {profileMessage && (
+                  <span role="status" className="text-sm text-ds-success-text">
+                    {profileMessage}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
         </Panel>
 
         <Panel className="p-5 sm:p-6">

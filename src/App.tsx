@@ -9,6 +9,7 @@ import { HomePage } from '@features/events/pages/HomePage';
 import { EventDetailPage } from '@features/events/pages/EventDetailPage';
 import { CreateEditEventPage } from '@features/events/pages/CreateEditEventPage';
 import { SettingsPage } from '@features/settings/pages/SettingsPage';
+import { ProfilePage } from '@features/profile/pages/ProfilePage';
 import { DashboardPage } from '@features/admin/pages/DashboardPage';
 import { InstanceManagePage } from '@features/admin/pages/InstanceManagePage';
 import { UserManagePage } from '@features/admin/pages/UserManagePage';
@@ -81,6 +82,7 @@ function AppRoutes() {
         <Route path="/events/new" element={<CreateEditEventPage />} />
         <Route path="/events/:id/edit" element={<CreateEditEventPage />} />
         <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/users/:id" element={<ProfilePage />} />
         <Route element={<AdminLayoutRoute />}>
           <Route path="/admin" element={<DashboardPage />} />
           <Route path="/admin/instances" element={<InstanceManagePage />} />

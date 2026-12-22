@@ -145,7 +145,12 @@ export function groupCandidateDatesByMonth(dates: string[]): CandidateMonthGroup
   });
 }
 
-export function effectiveExpiry(event: Event): string | null {
+type EventStatusSource = Pick<
+  Event,
+  'status' | 'schedule_mode' | 'event_date' | 'deadline' | 'finalized_at'
+>;
+
+export function effectiveExpiry(event: EventStatusSource): string | null {
   if (event.schedule_mode === SCHEDULE_MODE.AMBIGUOUS) {
     if (event.finalized_at) return event.event_date;
     return null;
@@ -153,7 +158,7 @@ export function effectiveExpiry(event: Event): string | null {
   return event.deadline ?? event.event_date;
 }
 
-export function isEventExpired(event: Event): boolean {
+export function isEventExpired(event: EventStatusSource): boolean {
   if (event.status !== EVENT_STATUS.ACTIVE) return true;
   const expiry = effectiveExpiry(event);
   return Boolean(expiry && new Date(expiry) < new Date());
@@ -161,7 +166,7 @@ export function isEventExpired(event: Event): boolean {
 
 export type EventPhase = 'recruiting' | 'needs_finalize' | 'confirmed' | 'past' | 'cancelled';
 
-export function eventPhase(event: Event, now: Date = new Date()): EventPhase {
+export function eventPhase(event: EventStatusSource, now: Date = new Date()): EventPhase {
   if (event.status === EVENT_STATUS.CANCELLED) return 'cancelled';
   if (event.status === EVENT_STATUS.COMPLETED) return 'past';
   const nowTime = now.getTime();
@@ -186,7 +191,7 @@ export function eventPhase(event: Event, now: Date = new Date()): EventPhase {
 }
 
 export function getEventStatus(
-  event: Event,
+  event: EventStatusSource,
   now: Date = new Date(),
 ): { label: string; tone: BadgeTone } {
   const phase = eventPhase(event, now);
