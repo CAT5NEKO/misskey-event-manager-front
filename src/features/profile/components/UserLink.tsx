@@ -22,8 +22,8 @@ export function UserLink({
   const { user: viewer } = useAuth();
   const name = user?.name || 'Unknown';
   const baseClass = cn(
-    'inline-flex min-w-0 items-center gap-2.5 text-sm font-medium text-ds-text',
-    className,
+    'inline-flex min-w-0 items-center gap-2.5',
+    className ?? 'text-sm font-medium text-ds-text',
   );
   const content = (
     <>

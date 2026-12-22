@@ -16,6 +16,7 @@ import {
   Tabs,
 } from '@design-system/index';
 import { useMediaQuery } from '@shared/hooks/useMediaQuery';
+import { UserLink } from '@features/profile/components/UserLink';
 import { formatDateOnly, getEventStatus } from '../lib/schedule';
 
 function getUserStatus(status: string): { label: string; tone: BadgeTone } {
@@ -142,12 +143,14 @@ export function HomePage() {
           {events.map((event) => {
             const statusInfo = getEventStatus(event);
             return (
-              <Link
+              <Panel
                 key={event.id}
-                to={`/events/${event.id}`}
-                className="group block transition-opacity hover:opacity-90"
+                className="p-4 transition-colors hover:border-ds-border-strong"
               >
-                <Panel className="p-4 transition-colors hover:border-ds-border-strong">
+                <Link
+                  to={`/events/${event.id}`}
+                  className="group block transition-opacity hover:opacity-90"
+                >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h2 className="text-base font-bold text-ds-text group-hover:text-ds-text-strong">
@@ -177,11 +180,18 @@ export function HomePage() {
                       <Badge tone={statusInfo.tone}>{statusInfo.label}</Badge>
                     </div>
                   </div>
-                  {event.creator && (
-                    <p className="mt-2 text-xs text-ds-text-muted">作成者: {event.creator.name}</p>
-                  )}
-                </Panel>
-              </Link>
+                </Link>
+                {event.creator && (
+                  <div className="mt-2 flex items-center gap-1 text-xs text-ds-text-muted">
+                    <span>作成者:</span>
+                    <UserLink
+                      user={event.creator}
+                      showAvatar={false}
+                      className="text-xs font-normal text-ds-text-muted"
+                    />
+                  </div>
+                )}
+              </Panel>
             );
           })}
         </div>
