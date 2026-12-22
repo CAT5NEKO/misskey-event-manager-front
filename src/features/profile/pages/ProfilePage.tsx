@@ -4,12 +4,23 @@ import { IconArrowLeft, IconExternalLink } from '@tabler/icons-react';
 import { api } from '@shared/api/client';
 import type { ProfileEvent, UserProfile } from '@shared/types';
 import { formatDateOnly, getEventStatus } from '@features/events/lib/schedule';
-import { Avatar, Badge, ButtonLink, PageContainer, Panel, Spinner } from '@design-system/index';
+import {
+  Avatar,
+  Badge,
+  ButtonLink,
+  PageContainer,
+  Pagination,
+  Panel,
+  Spinner,
+} from '@design-system/index';
 
 interface ProfileEventSectionProps {
   title: string;
   events: ProfileEvent[];
-  hasMore: boolean;
+  total: number;
+  page: number;
+  pageSize: number;
+  onPageChange: (page: number) => void;
   emptyMessage: string;
 }
 
@@ -23,7 +34,15 @@ function formatProfileEventDate(event: ProfileEvent): string | null {
   return null;
 }
 
-function ProfileEventSection({ title, events, hasMore, emptyMessage }: ProfileEventSectionProps) {
+function ProfileEventSection({
+  title,
+  events,
+  total,
+  page,
+  pageSize,
+  onPageChange,
+  emptyMessage,
+}: ProfileEventSectionProps) {
   return (
     <Panel className="mt-6 p-5 sm:p-6">
       <h2 className="text-base font-bold text-ds-text">{title}</h2>
@@ -50,8 +69,17 @@ function ProfileEventSection({ title, events, hasMore, emptyMessage }: ProfileEv
               </Link>
             );
           })}
-          {hasMore && <p className="text-xs text-ds-text-muted">ほかにも予定があります。</p>}
         </div>
+      )}
+      {total > pageSize && (
+        <Pagination
+          total={total}
+          page={page}
+          pageSize={pageSize}
+          onPageChange={onPageChange}
+          showPageNumbers
+          className="mt-4"
+        />
       )}
     </Panel>
   );
@@ -59,6 +87,14 @@ function ProfileEventSection({ title, events, hasMore, emptyMessage }: ProfileEv
 
 export function ProfilePage() {
   const { id } = useParams<{ id: string }>();
+  const profileUserId = id ?? '';
+  const [pages, setPages] = useState({
+    userId: profileUserId,
+    upcoming: 1,
+    past: 1,
+  });
+  const upcomingPage = pages.userId === profileUserId ? pages.upcoming : 1;
+  const pastPage = pages.userId === profileUserId ? pages.past : 1;
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -67,7 +103,11 @@ export function ProfilePage() {
     let active = true;
     setLoading(true);
     setNotFound(false);
-    api<UserProfile>(`/users/${encodeURIComponent(id ?? '')}/profile`)
+    const params = new URLSearchParams({
+      upcoming_page: String(upcomingPage),
+      past_page: String(pastPage),
+    });
+    api<UserProfile>(`/users/${encodeURIComponent(profileUserId)}/profile?${params.toString()}`)
       .then((data) => {
         if (active) setProfile(data);
       })
@@ -80,7 +120,15 @@ export function ProfilePage() {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [profileUserId, upcomingPage, pastPage]);
+
+  const handleUpcomingPageChange = (nextPage: number) => {
+    setPages({ userId: profileUserId, upcoming: nextPage, past: pastPage });
+  };
+
+  const handlePastPageChange = (nextPage: number) => {
+    setPages({ userId: profileUserId, upcoming: upcomingPage, past: nextPage });
+  };
 
   if (loading) {
     return (
@@ -156,13 +204,19 @@ export function ProfilePage() {
       <ProfileEventSection
         title="募集中の予定"
         events={profile.upcoming_events}
-        hasMore={profile.upcoming_has_more}
+        total={profile.upcoming_total}
+        page={profile.upcoming_page}
+        pageSize={profile.page_size}
+        onPageChange={handleUpcomingPageChange}
         emptyMessage="募集中の予定はありません。"
       />
       <ProfileEventSection
         title="過去の予定"
         events={profile.past_events}
-        hasMore={profile.past_has_more}
+        total={profile.past_total}
+        page={profile.past_page}
+        pageSize={profile.page_size}
+        onPageChange={handlePastPageChange}
         emptyMessage="過去の予定はありません。"
       />
 

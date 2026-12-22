@@ -183,8 +183,11 @@ export interface UserProfile {
   misskey_profile_url: string;
   upcoming_events: ProfileEvent[];
   past_events: ProfileEvent[];
-  upcoming_has_more: boolean;
-  past_has_more: boolean;
+  upcoming_total: number;
+  past_total: number;
+  upcoming_page: number;
+  past_page: number;
+  page_size: number;
 }
 
 export interface EventLimitInfo {
