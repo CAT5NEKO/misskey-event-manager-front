@@ -14,9 +14,9 @@ import {
 import { ApiError, api, apiBlob, eventOGPImageUrl } from '@shared/api/client';
 import { EVENT_STATUS, PARTICIPANT_STATUS, SCHEDULE_MODE } from '@shared/constants';
 import { useAuth } from '@features/auth/hooks/useAuth';
+import { UserLink } from '@features/profile/components/UserLink';
 import type { AvailabilityMark, Event } from '@shared/types';
 import {
-  Avatar,
   Badge,
   type BadgeTone,
   Button,
@@ -605,7 +605,9 @@ export function EventDetailPage() {
           {event.creator && (
             <div>
               <dt className="text-xs font-medium text-ds-text-muted">作成者</dt>
-              <dd className="mt-0.5 text-sm text-ds-text">{event.creator.name}</dd>
+              <dd className="mt-0.5">
+                <UserLink user={event.creator} showAvatar={false} />
+              </dd>
             </div>
           )}
         </dl>
@@ -774,10 +776,7 @@ export function EventDetailPage() {
                       <div key={p.id} className="py-2.5">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2.5">
-                            <Avatar src={p.user?.avatar_url} name={p.user?.name} size="sm" />
-                            <span className="text-sm font-medium text-ds-text">
-                              {p.user?.name || 'Unknown'}
-                            </span>
+                            <UserLink user={p.user} />
                           </div>
                           <Badge tone={pStatus.tone}>{pStatus.label}</Badge>
                         </div>
