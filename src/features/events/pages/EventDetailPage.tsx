@@ -15,6 +15,7 @@ import { ApiError, api, apiBlob, eventOGPImageUrl } from '@shared/api/client';
 import { EVENT_STATUS, PARTICIPANT_STATUS, SCHEDULE_MODE } from '@shared/constants';
 import { useAuth } from '@features/auth/hooks/useAuth';
 import { UserLink } from '@features/profile/components/UserLink';
+import { usePageTitle } from '@shared/hooks/useAppName';
 import type { AvailabilityMark, Event } from '@shared/types';
 import {
   Badge,
@@ -101,6 +102,7 @@ export function EventDetailPage() {
   const fetchSeqRef = useRef(0);
   const fetchGenRef = useRef(0);
   const closeLoginPrompt = useCallback(() => setLoginPromptOpen(false), []);
+  usePageTitle(event?.title ?? null);
 
   const fetchEvent = async () => {
     const gen = ++fetchGenRef.current;
@@ -110,7 +112,6 @@ export function EventDetailPage() {
       fetchSeqRef.current += 1;
       setLoadError(null);
       setEvent(e);
-      document.title = `${e.title} - miSchedule`;
       const my = e.participants?.find((p) => p.user_id === user?.id);
       setComment(my?.comment || '');
       setShowComment(false);
@@ -149,7 +150,6 @@ export function EventDetailPage() {
     fetchEvent();
     return () => {
       mountedRef.current = false;
-      document.title = 'miSchedule';
     };
   }, [id, user?.id]);
 
