@@ -264,9 +264,8 @@ export function InstanceManagePage() {
         </form>
       </Panel>
 
-      {!loading && total > 0 && <p className="mb-3 text-xs text-ds-text-muted">全 {total} 件</p>}
-
       <div ref={listScrollRef}>
+        {!loading && total > 0 && <p className="mb-3 text-xs text-ds-text-muted">全 {total} 件</p>}
         {loading ? (
           <div className="flex justify-center py-12">
             <Spinner size="lg" />
