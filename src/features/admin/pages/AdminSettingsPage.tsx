@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api } from '@shared/api/client';
+import { refreshAppName } from '@shared/hooks/useAppName';
 import { isContactUrlSettingKey } from '../lib/contactUrlSettings';
+import { validateAppName } from '../lib/appName';
 import {
   Button,
   Field,
@@ -55,12 +57,21 @@ export function AdminSettingsPage() {
 
   const handleSave = async () => {
     if (loadFailed) return;
+    const appNameError = validateAppName(String(settings['app.name'] ?? ''));
+    if (appNameError) {
+      await alert({
+        title: 'エラー',
+        message: appNameError,
+        tone: 'danger',
+      });
+      return;
+    }
     setSaving(true);
     try {
       const payload: Record<string, unknown> = {};
       for (const [key, val] of Object.entries(settings)) {
         if (key === 'app.name') {
-          payload[key] = typeof val === 'string' ? val : String(val ?? '');
+          payload[key] = (typeof val === 'string' ? val : String(val ?? '')).trim();
         } else if (key === 'notification.default_timing') {
           payload[key] =
             typeof val === 'string'
@@ -76,6 +87,7 @@ export function AdminSettingsPage() {
         }
       }
       await api('/admin/settings', { method: 'PUT', body: JSON.stringify(payload) });
+      await refreshAppName();
       await alert({
         title: '成功',
         message: '設定を保存しました',
@@ -113,6 +125,12 @@ export function AdminSettingsPage() {
       ? String(settings['events.max_per_user'])
       : '0';
 
+  const appNameValue =
+    typeof settings['app.name'] === 'string'
+      ? settings['app.name']
+      : String(settings['app.name'] ?? '');
+  const appNameError = validateAppName(appNameValue);
+
   return (
     <div>
       <PageHeader title="システム設定" />
@@ -127,11 +145,13 @@ export function AdminSettingsPage() {
 
       <Panel className="p-5 sm:p-6">
         <div className="space-y-6">
-          <Field label="アプリ名">
+          <Field label="アプリ名" htmlFor="app-name" required error={appNameError}>
             <Input
+              id="app-name"
               type="text"
-              value={String(settings['app.name'] || '')}
+              value={appNameValue}
               onChange={(e) => updateSetting('app.name', e.target.value)}
+              aria-invalid={Boolean(appNameError)}
             />
           </Field>
 
@@ -164,7 +184,11 @@ export function AdminSettingsPage() {
           </div>
 
           <div className="pt-2">
-            <Button variant="primary" disabled={saving || loadFailed} onClick={handleSave}>
+            <Button
+              variant="primary"
+              disabled={saving || loadFailed || Boolean(appNameError)}
+              onClick={handleSave}
+            >
               {saving ? '保存中...' : '設定を保存'}
             </Button>
           </div>
