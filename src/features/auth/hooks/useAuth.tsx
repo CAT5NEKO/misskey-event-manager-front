@@ -132,9 +132,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return res.user;
   }, []);
 
-  const handleCallback = handleAuthCallback;
-  const handleAddAccountCallback = handleAuthCallback;
-
   const activateAccount = useCallback(async (index: number): Promise<boolean> => {
     const target = getSessions()[index];
     if (!target) return false;
@@ -251,8 +248,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         loading,
         login,
-        handleCallback,
-        handleAddAccountCallback,
+        handleCallback: handleAuthCallback,
+        handleAddAccountCallback: handleAuthCallback,
         activateAccount,
         switchAccount,
         removeAccount: removeAccountHandler,

@@ -190,9 +190,9 @@ export function EventDetailPage() {
   };
 
   const handleMisskeyShare = () => {
-    if (!event) return;
-    const shareUrl = buildShareUrl(window.location.href, user?.misskey_host ?? null);
-    const misskeyShareUrl = user && buildMisskeyShareUrl(user.misskey_host, event.title, shareUrl);
+    if (!event || !user) return;
+    const shareUrl = buildShareUrl(window.location.href, user.misskey_host);
+    const misskeyShareUrl = buildMisskeyShareUrl(user.misskey_host, event.title, shareUrl);
     if (misskeyShareUrl) {
       window.open(misskeyShareUrl, '_blank', 'noopener,noreferrer');
     }

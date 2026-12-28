@@ -241,40 +241,38 @@ export async function ensureValidToken(): Promise<boolean> {
   return promise;
 }
 
+async function fetchMe(jwt: string): Promise<Response | null> {
+  try {
+    return await fetch(`${API_BASE}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${jwt}` },
+    });
+  } catch {
+    return null;
+  }
+}
+
 export async function checkStoredSession(index: number): Promise<User | null> {
   sessions = loadSessions();
   const target = sessions[index];
   if (!target) return null;
 
-  const userId = target.userId;
   if (!target.jwt || isTokenExpiringSoon(target.jwt)) {
-    if (!target.refreshToken || !(await refreshAccessToken(userId, target.refreshToken))) {
+    if (!target.refreshToken || !(await refreshAccessToken(target.userId, target.refreshToken))) {
       return null;
     }
   }
 
-  let current = loadSessions().find((session) => session.userId === userId);
+  let current = loadSessions().find((session) => session.userId === target.userId);
   if (!current?.jwt) return null;
 
-  let res: Response;
-  try {
-    res = await fetch(`${API_BASE}/api/auth/me`, {
-      headers: { Authorization: `Bearer ${current.jwt}` },
-    });
-  } catch {
-    return null;
-  }
+  let res = await fetchMe(current.jwt);
+  if (!res) return null;
   if (res.status === HTTP_STATUS.UNAUTHORIZED && current.refreshToken) {
-    const refreshed = await refreshAccessToken(userId, current.refreshToken);
-    current = loadSessions().find((session) => session.userId === userId);
-    if (!refreshed || !current?.jwt) return null;
-    try {
-      res = await fetch(`${API_BASE}/api/auth/me`, {
-        headers: { Authorization: `Bearer ${current.jwt}` },
-      });
-    } catch {
-      return null;
-    }
+    if (!(await refreshAccessToken(target.userId, current.refreshToken))) return null;
+    current = loadSessions().find((session) => session.userId === target.userId);
+    if (!current?.jwt) return null;
+    res = await fetchMe(current.jwt);
+    if (!res) return null;
   }
   if (!res.ok) return null;
   return (await res.json()) as User;

@@ -1,9 +1,5 @@
 import { STORAGE_KEYS } from '@shared/storage';
-import {
-  canonicalInstanceHost,
-  instanceHostsMatch,
-  normalizeInstanceHost,
-} from '@shared/lib/instanceHost';
+import { canonicalInstanceHost, normalizeInstanceHost } from '@shared/lib/instanceHost';
 
 export interface KnownHostEntry {
   host: string;
@@ -11,6 +7,10 @@ export interface KnownHostEntry {
 }
 
 const MAX_KNOWN_HOSTS = 10;
+
+function hostKey(host: string): string {
+  return canonicalInstanceHost(host) ?? host;
+}
 
 function readJsonArray(key: string): unknown[] {
   try {
@@ -72,11 +72,10 @@ function sortKnownHosts(entries: KnownHostEntry[]): KnownHostEntry[] {
 export function loadKnownHosts(): KnownHostEntry[] {
   const entries = new Map<string, KnownHostEntry>();
   for (const entry of readStoredKnownHosts()) {
-    const key = canonicalInstanceHost(entry.host) ?? entry.host;
-    entries.set(key, entry);
+    entries.set(hostKey(entry.host), entry);
   }
   for (const host of readSessionHosts()) {
-    const key = canonicalInstanceHost(host) ?? host;
+    const key = hostKey(host);
     if (!entries.has(key)) {
       entries.set(key, { host, lastUsedAt: 0 });
     }
@@ -86,10 +85,10 @@ export function loadKnownHosts(): KnownHostEntry[] {
 
 export function migrateKnownHostsFromSessions(now = Date.now()): void {
   const stored = readStoredKnownHosts();
-  const known = new Set(stored.map((entry) => canonicalInstanceHost(entry.host) ?? entry.host));
+  const known = new Set(stored.map((entry) => hostKey(entry.host)));
   let changed = false;
   for (const host of readSessionHosts()) {
-    const key = canonicalInstanceHost(host) ?? host;
+    const key = hostKey(host);
     if (!known.has(key)) {
       stored.push({ host, lastUsedAt: now });
       known.add(key);
@@ -104,7 +103,8 @@ export function migrateKnownHostsFromSessions(now = Date.now()): void {
 export function recordKnownHost(rawHost: string): void {
   const host = normalizeInstanceHost(rawHost);
   if (!host) return;
-  const entries = loadKnownHosts().filter((entry) => !instanceHostsMatch(entry.host, host));
+  const key = hostKey(host);
+  const entries = loadKnownHosts().filter((entry) => hostKey(entry.host) !== key);
   entries.unshift({ host, lastUsedAt: Date.now() });
   writeKnownHosts(entries);
 }
@@ -112,8 +112,9 @@ export function recordKnownHost(rawHost: string): void {
 export function removeKnownHostIfUnused(rawHost: string): void {
   const host = normalizeInstanceHost(rawHost);
   if (!host) return;
-  if (readSessionHosts().some((sessionHost) => instanceHostsMatch(sessionHost, host))) {
+  const key = hostKey(host);
+  if (readSessionHosts().some((sessionHost) => hostKey(sessionHost) === key)) {
     return;
   }
-  writeKnownHosts(readStoredKnownHosts().filter((entry) => !instanceHostsMatch(entry.host, host)));
+  writeKnownHosts(readStoredKnownHosts().filter((entry) => hostKey(entry.host) !== key));
 }

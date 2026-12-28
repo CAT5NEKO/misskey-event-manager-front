@@ -67,10 +67,8 @@ export function getPendingLoginHint(now = Date.now()): LoginHint | null {
   }
 }
 
-function singleHintHost(params: URLSearchParams, name: string): string | null {
-  const values = params.getAll(name);
-  if (values.length !== 1) return null;
-  return normalizeInstanceHost(values[0]);
+function singleHintHost(values: string[]): string | null {
+  return values.length === 1 ? normalizeInstanceHost(values[0]) : null;
 }
 
 export function consumeLoginHintFromLocation(): LoginHint | null {
@@ -80,8 +78,8 @@ export function consumeLoginHintFromLocation(): LoginHint | null {
   const viaValues = params.getAll(INSTANCE_HINT_PARAMS.share);
   if (fromValues.length === 0 && viaValues.length === 0) return null;
 
-  const notificationHost = singleHintHost(params, INSTANCE_HINT_PARAMS.notification);
-  const shareHost = singleHintHost(params, INSTANCE_HINT_PARAMS.share);
+  const notificationHost = singleHintHost(fromValues);
+  const shareHost = singleHintHost(viaValues);
   let hint: LoginHint | null = null;
   if (notificationHost) {
     hint = setPendingLoginHint(notificationHost, 'notification');
