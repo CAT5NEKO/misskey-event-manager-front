@@ -1,35 +1,150 @@
-import { useState } from 'react';
-import { useSearchParams, useLocation, Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams, useLocation, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@features/auth/hooks/useAuth';
-import { getSessions } from '@shared/api/client';
 import { STORAGE_KEYS } from '@shared/storage';
 import { useAppName } from '@shared/hooks/useAppName';
-import { AppLogo, Button, Field, Input, Panel } from '@design-system/index';
+import { normalizeInstanceHost } from '@shared/lib/instanceHost';
+import {
+  AppLogo,
+  Avatar,
+  Button,
+  Chip,
+  Field,
+  Info,
+  Input,
+  Panel,
+  Spinner,
+} from '@design-system/index';
 import { MIAUTH_REDIRECT_KEY, sanitizeInternalRedirect } from '../lib/redirect';
+import { loadKnownHosts } from '../lib/knownHosts';
+import { clearPendingLoginHint, getPendingLoginHint } from '../lib/loginHint';
+
+type LoginScreen =
+  | { kind: 'form' }
+  | { kind: 'loading' }
+  | { kind: 'signin'; host: string; expired: boolean }
+  | { kind: 'accounts'; host: string };
 
 export function LoginPage() {
   const [searchParams] = useSearchParams();
   const redirect = sanitizeInternalRedirect(searchParams.get('redirect'));
   const location = useLocation();
+  const navigate = useNavigate();
   const isAddAccount = searchParams.get('add') === '1';
   const reason =
     searchParams.get('reason') === 'session_expired'
       ? 'セッションの有効期限が切れました'
       : (location.state as { reason?: string } | null)?.reason;
-  const hasExistingSession = getSessions().length > 0;
+  const { login, activateAccount, sessions, user, loading: authLoading } = useAuth();
+  const hasExistingSession = sessions.length > 0;
 
+  const [hint] = useState(() => getPendingLoginHint());
+  const [knownHosts] = useState(() => loadKnownHosts());
   const [host, setHost] = useState('');
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [screen, setScreen] = useState<LoginScreen>({ kind: 'form' });
+  const autoAttemptedRef = useRef(false);
+  const mountedRef = useRef(true);
   const appName = useAppName();
-  const { login } = useAuth();
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const accountsForHost = (targetHost: string) =>
+    sessions
+      .map((session, index) => ({ session, index }))
+      .filter(({ session }) => normalizeInstanceHost(session.host) === targetHost);
+
+  const openForm = (targetHost?: string) => {
+    if (targetHost) setHost(targetHost);
+    setScreen({ kind: 'form' });
+  };
+
+  const handleActivate = async (index: number, targetHost: string) => {
+    if (submitting) return;
     setError('');
-    setLoading(true);
+    setSubmitting(true);
+    setScreen({ kind: 'loading' });
+    const activated = await activateAccount(index);
+    if (!mountedRef.current) return;
+    setSubmitting(false);
+    if (activated) {
+      navigate(redirect ?? '/', { replace: true });
+    } else {
+      setScreen({ kind: 'signin', host: targetHost, expired: true });
+    }
+  };
+
+  const handleCandidate = (candidateHost: string) => {
+    if (submitting) return;
+    setError('');
+    if (isAddAccount) {
+      setScreen({ kind: 'signin', host: candidateHost, expired: false });
+      return;
+    }
+    const accounts = accountsForHost(candidateHost);
+    if (accounts.length === 0) {
+      setScreen({ kind: 'signin', host: candidateHost, expired: true });
+      return;
+    }
+    if (accounts.length > 1) {
+      setScreen({ kind: 'accounts', host: candidateHost });
+      return;
+    }
+    void handleActivate(accounts[0].index, candidateHost);
+  };
+
+  useEffect(() => {
+    if (authLoading || isAddAccount || hint === null || user !== null || autoAttemptedRef.current) {
+      return;
+    }
+    const matched = knownHosts.find((entry) => entry.host === hint.host);
+    if (!matched) {
+      clearPendingLoginHint();
+      return;
+    }
+    autoAttemptedRef.current = true;
+    const accounts = accountsForHost(matched.host);
+    if (accounts.length === 0) {
+      setScreen({ kind: 'signin', host: matched.host, expired: true });
+      return;
+    }
+    if (accounts.length > 1) {
+      setScreen({ kind: 'accounts', host: matched.host });
+      return;
+    }
+    setScreen({ kind: 'loading' });
+    void activateAccount(accounts[0].index).then((activated) => {
+      if (!mountedRef.current) return;
+      if (activated) {
+        navigate(redirect ?? '/', { replace: true });
+      } else {
+        setScreen({ kind: 'signin', host: matched.host, expired: true });
+      }
+    });
+  }, [
+    activateAccount,
+    authLoading,
+    hint,
+    isAddAccount,
+    knownHosts,
+    navigate,
+    redirect,
+    sessions,
+    user,
+  ]);
+
+  const startLogin = async (targetHost: string) => {
+    if (submitting) return;
+    setError('');
+    setSubmitting(true);
     try {
-      const res = await login(host);
+      const res = await login(targetHost);
       localStorage.setItem(STORAGE_KEYS.MIAUTH_SESSION, res.session_id);
       localStorage.setItem(STORAGE_KEYS.MIAUTH_CSRF, res.csrf_token);
       localStorage.setItem(STORAGE_KEYS.MIAUTH_IS_ADD, isAddAccount ? '1' : '0');
@@ -40,10 +155,17 @@ export function LoginPage() {
       }
       window.location.href = res.miauth_url;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'ログインに失敗しました');
+      if (mountedRef.current) {
+        setError(err instanceof Error ? err.message : 'ログインに失敗しました');
+      }
     } finally {
-      setLoading(false);
+      if (mountedRef.current) setSubmitting(false);
     }
+  };
+
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    void startLogin(host);
   };
 
   const brand = (
@@ -52,6 +174,145 @@ export function LoginPage() {
       <span className="mt-4 text-2xl font-bold text-ds-text truncate max-w-full">{appName}</span>
     </div>
   );
+
+  const renderForm = () => (
+    <>
+      {reason && (
+        <p className="text-sm text-ds-warning-text bg-ds-warning-subtle border-[0.5px] border-ds-border rounded-ds-md p-3 mb-4">
+          {reason}
+        </p>
+      )}
+      {knownHosts.length > 0 && (
+        <div className="mb-5">
+          <p className="mb-2 text-xs font-medium text-ds-text-muted">登録済みのサーバー</p>
+          <div className="flex flex-wrap gap-2">
+            {knownHosts.map(({ host: knownHost }) => (
+              <Chip
+                key={knownHost}
+                onClick={() => handleCandidate(knownHost)}
+                className="h-8 px-3 text-sm"
+              >
+                {knownHost}
+              </Chip>
+            ))}
+          </div>
+        </div>
+      )}
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <Field label="Misskeyサーバー" htmlFor="host">
+          <Input
+            id="host"
+            type="text"
+            value={host}
+            onChange={(e) => setHost(e.target.value)}
+            placeholder="example.com"
+            required
+          />
+        </Field>
+        {error && <p className="text-sm text-ds-danger-text">{error}</p>}
+        <Button type="submit" variant="primary" fullWidth disabled={submitting}>
+          {submitting ? '接続中...' : isAddAccount ? 'アカウントを追加' : 'Misskeyでログイン'}
+        </Button>
+        {hasExistingSession && !isAddAccount && (
+          <p className="text-xs text-ds-text-muted text-center mt-2">
+            別のアカウントを追加する場合は
+            <Link to="/login?add=1" className="text-ds-text underline hover:text-ds-accent">
+              こちら
+            </Link>
+          </p>
+        )}
+      </form>
+    </>
+  );
+
+  const renderSignin = (targetHost: string, expired: boolean) => (
+    <div className="space-y-4">
+      {expired && (
+        <Info tone="warning">
+          {targetHost} のセッションの有効期限が切れました。もう一度サインインしてください。
+        </Info>
+      )}
+      <div className="rounded-ds-md border-[0.5px] border-ds-accent bg-ds-accent-subtle-solid p-4 text-center">
+        <p className="text-xs text-ds-text-muted">
+          {isAddAccount ? '追加するサーバー' : 'サインインするサーバー'}
+        </p>
+        <p className="mt-1 break-all text-base font-bold text-ds-text">{targetHost}</p>
+      </div>
+      {!expired && (
+        <p className="text-sm text-ds-text text-center">
+          このサーバーのMisskeyアカウントでサインインします。
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-ds-danger-text">
+          {error}
+        </p>
+      )}
+      <Button
+        variant="primary"
+        fullWidth
+        disabled={submitting}
+        onClick={() => void startLogin(targetHost)}
+      >
+        {submitting ? '接続中...' : isAddAccount ? 'アカウントを追加' : 'Misskeyでログイン'}
+      </Button>
+      <Button variant="secondary" fullWidth onClick={() => openForm(targetHost)}>
+        {isAddAccount ? '別のサーバーを使う' : '別のアカウントを使う'}
+      </Button>
+    </div>
+  );
+
+  const renderAccounts = (targetHost: string) => (
+    <div className="space-y-4">
+      <Info>{targetHost} に登録済みのアカウントがあります。使うアカウントを選んでください。</Info>
+      <div className="space-y-2">
+        {accountsForHost(targetHost).map(({ session, index }) => (
+          <button
+            key={session.userId}
+            type="button"
+            onClick={() => void handleActivate(index, targetHost)}
+            className="flex w-full items-center gap-3 rounded-ds-md border-[0.5px] border-ds-border bg-ds-surface p-3 text-left transition-colors hover:bg-ds-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus"
+          >
+            <Avatar src={session.avatarUrl} name={session.name} size="sm" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium text-ds-text">
+                {session.name}
+              </span>
+              <span className="block truncate text-xs text-ds-text-muted">
+                @{session.username}@{session.host}
+              </span>
+            </span>
+          </button>
+        ))}
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-ds-danger-text">
+          {error}
+        </p>
+      )}
+      <Button variant="secondary" fullWidth onClick={() => openForm(targetHost)}>
+        別のアカウントを使う
+      </Button>
+    </div>
+  );
+
+  const renderContent = () => {
+    if (screen.kind === 'loading') {
+      return (
+        <div className="flex flex-col items-center gap-3 py-6 text-center">
+          <Spinner size="lg" />
+          <p className="text-sm text-ds-text-muted">アカウントを確認しています...</p>
+        </div>
+      );
+    }
+    if (screen.kind === 'signin') {
+      return renderSignin(screen.host, screen.expired);
+    }
+    if (screen.kind === 'accounts') {
+      return renderAccounts(screen.host);
+    }
+    return renderForm();
+  };
 
   return (
     <div className="min-h-dvh bg-ds-bg flex flex-col lg:grid lg:grid-cols-2">
@@ -75,35 +336,7 @@ export function LoginPage() {
             <p className="text-sm text-ds-text-muted text-center mb-6">
               {isAddAccount ? 'アカウントを追加' : 'Misskeyアカウントでログイン'}
             </p>
-            {reason && (
-              <p className="text-sm text-ds-warning-text bg-ds-warning-subtle border-[0.5px] border-ds-border rounded-ds-md p-3 mb-4">
-                {reason}
-              </p>
-            )}
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <Field label="Misskeyサーバー" htmlFor="host">
-                <Input
-                  id="host"
-                  type="text"
-                  value={host}
-                  onChange={(e) => setHost(e.target.value)}
-                  placeholder="example.com"
-                  required
-                />
-              </Field>
-              {error && <p className="text-sm text-ds-danger-text">{error}</p>}
-              <Button type="submit" variant="primary" fullWidth disabled={loading}>
-                {loading ? '接続中...' : isAddAccount ? 'アカウントを追加' : 'Misskeyでログイン'}
-              </Button>
-              {hasExistingSession && !isAddAccount && (
-                <p className="text-xs text-ds-text-muted text-center mt-2">
-                  別のアカウントを追加する場合は
-                  <Link to="/login?add=1" className="text-ds-text underline hover:text-ds-accent">
-                    こちら
-                  </Link>
-                </p>
-              )}
-            </form>
+            {renderContent()}
           </Panel>
         </div>
       </div>
