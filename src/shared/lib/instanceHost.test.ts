@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeInstanceHost } from './instanceHost';
+import { canonicalInstanceHost, instanceHostsMatch, normalizeInstanceHost } from './instanceHost';
 
 describe('normalizeInstanceHost', () => {
   it('normalizes valid hosts', () => {
@@ -42,5 +42,19 @@ describe('normalizeInstanceHost', () => {
     ]) {
       expect(normalizeInstanceHost(value), value).toBeNull();
     }
+  });
+});
+
+describe('default port matching', () => {
+  it('treats default ports as equivalent only for matching', () => {
+    expect(canonicalInstanceHost('example.com:443')).toBe('example.com');
+    expect(canonicalInstanceHost('example.com:80')).toBe('example.com');
+    expect(canonicalInstanceHost('example.com:8443')).toBe('example.com:8443');
+    expect(instanceHostsMatch('example.com:443', 'Example.COM')).toBe(true);
+    expect(instanceHostsMatch('example.com:80', 'example.com')).toBe(true);
+    expect(instanceHostsMatch('example.com:8443', 'example.com')).toBe(false);
+    expect(instanceHostsMatch('example.com', 'other.example')).toBe(false);
+    expect(instanceHostsMatch('bad host', 'example.com')).toBe(false);
+    expect(instanceHostsMatch('', '')).toBe(false);
   });
 });

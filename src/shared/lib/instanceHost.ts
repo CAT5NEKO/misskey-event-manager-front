@@ -6,6 +6,7 @@ const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 const HOST_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const NON_ASCII = /[^\x00-\x7f]/;
 const DIGITS = /^\d+$/;
+const DEFAULT_PORTS = new Set(['80', '443']);
 
 export const INSTANCE_HINT_PARAMS = {
   notification: 'from',
@@ -48,4 +49,19 @@ export function normalizeInstanceHost(raw: string): string | null {
   if (hostname.split('.').some((label) => !HOST_LABEL.test(label))) return null;
 
   return port ? `${hostname}:${port}` : hostname;
+}
+
+export function canonicalInstanceHost(raw: string): string | null {
+  const host = normalizeInstanceHost(raw);
+  if (!host) return null;
+  const colonIndex = host.lastIndexOf(':');
+  if (colonIndex < 0) return host;
+  const port = host.slice(colonIndex + 1);
+  return DEFAULT_PORTS.has(port) ? host.slice(0, colonIndex) : host;
+}
+
+export function instanceHostsMatch(left: string, right: string): boolean {
+  const normalizedLeft = canonicalInstanceHost(left);
+  const normalizedRight = canonicalInstanceHost(right);
+  return normalizedLeft !== null && normalizedLeft === normalizedRight;
 }

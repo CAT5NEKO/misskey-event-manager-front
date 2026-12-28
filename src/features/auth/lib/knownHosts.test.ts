@@ -96,6 +96,18 @@ describe('knownHosts', () => {
     );
   });
 
+  it('deduplicates default-port variants and keeps explicit non-default ports', async () => {
+    const { loadKnownHosts, recordKnownHost } = await import('./knownHosts');
+    recordKnownHost('example.com');
+    vi.setSystemTime(new Date('2026-12-28T00:01:00Z'));
+    recordKnownHost('example.com:443');
+    recordKnownHost('example.com:8443');
+
+    const hosts = loadKnownHosts();
+    expect(hosts.map((entry) => entry.host)).toEqual(['example.com:8443', 'example.com:443']);
+    expect(hosts[0].lastUsedAt).toBe(new Date('2026-12-28T00:01:00Z').getTime());
+  });
+
   it('forgets a host only after explicit removal when no session remains', async () => {
     const { recordKnownHost, removeKnownHostIfUnused, loadKnownHosts } =
       await import('./knownHosts');

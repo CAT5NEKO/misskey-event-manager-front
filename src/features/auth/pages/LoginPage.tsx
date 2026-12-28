@@ -3,7 +3,7 @@ import { useSearchParams, useLocation, Link, useNavigate } from 'react-router-do
 import { useAuth } from '@features/auth/hooks/useAuth';
 import { STORAGE_KEYS } from '@shared/storage';
 import { useAppName } from '@shared/hooks/useAppName';
-import { normalizeInstanceHost } from '@shared/lib/instanceHost';
+import { instanceHostsMatch } from '@shared/lib/instanceHost';
 import {
   AppLogo,
   Avatar,
@@ -58,7 +58,7 @@ export function LoginPage() {
   const accountsForHost = (targetHost: string) =>
     sessions
       .map((session, index) => ({ session, index }))
-      .filter(({ session }) => normalizeInstanceHost(session.host) === targetHost);
+      .filter(({ session }) => instanceHostsMatch(session.host, targetHost));
 
   const openForm = (targetHost?: string) => {
     if (targetHost) setHost(targetHost);
@@ -103,7 +103,7 @@ export function LoginPage() {
     if (authLoading || isAddAccount || hint === null || user !== null || autoAttemptedRef.current) {
       return;
     }
-    const matched = knownHosts.find((entry) => entry.host === hint.host);
+    const matched = knownHosts.find((entry) => instanceHostsMatch(entry.host, hint.host));
     if (!matched) {
       clearPendingLoginHint();
       return;

@@ -235,6 +235,40 @@ describe('LoginPage', () => {
     ).toBeTruthy();
   });
 
+  it('matches a stored host without default ports against a hint with a default port', async () => {
+    setKnownHosts(['example.com']);
+    setHint('example.com:443');
+    authMock.sessions = [session('u1', 'example.com')];
+    authMock.activateAccount.mockResolvedValue(true);
+    renderLogin();
+
+    await waitFor(() => expect(authMock.activateAccount).toHaveBeenCalledWith(0));
+    await waitFor(() => expect(screen.getByText('event detail')).toBeTruthy());
+    expect(authMock.login).not.toHaveBeenCalled();
+  });
+
+  it('does not match a non-default port to a stored host without a port', async () => {
+    setKnownHosts(['example.com']);
+    setHint('example.com:8443');
+    renderLogin();
+
+    expect(screen.getByRole('button', { name: 'example.com' })).toBeTruthy();
+    expect(authMock.activateAccount).not.toHaveBeenCalled();
+    await waitFor(() => expect(sessionStorage.getItem(STORAGE_KEYS.LOGIN_HINT)).toBeNull());
+  });
+
+  it('does not auto switch accounts while another account is authenticated', async () => {
+    setKnownHosts(['a.example', 'b.example']);
+    setHint('b.example');
+    authMock.user = { id: 'u-active' };
+    authMock.sessions = [session('u-active', 'a.example'), session('u-b', 'b.example')];
+    renderLogin();
+
+    expect(screen.getByRole('button', { name: 'a.example' })).toBeTruthy();
+    expect(authMock.activateAccount).not.toHaveBeenCalled();
+    expect(authMock.login).not.toHaveBeenCalled();
+  });
+
   it('starts the add-account flow for a known host instead of switching to it', async () => {
     setKnownHosts(['a.example']);
     authMock.sessions = [session('u1', 'a.example')];
