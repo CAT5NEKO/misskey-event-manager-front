@@ -62,9 +62,9 @@ function fixtureEvent() {
     title: '合成テスト予定',
     description: '合成テスト用の説明です。',
     location: null,
-    notes: null,
+    notes: '合成テスト用の補足メモです。',
     contact_url: null,
-    event_date: null,
+    event_date: '2099-01-01T00:00:00Z',
     deadline: null,
     notification_timing: [],
     status: 'active',
@@ -122,6 +122,7 @@ function userForToken(token) {
 
 export async function startFixtureServer(port = 18081) {
   const baseUrl = `http://127.0.0.1:${port}`;
+  let currentEvent = fixtureEvent();
   const server = http.createServer(async (request, response) => {
     if (request.method === 'OPTIONS') {
       response.writeHead(204, CORS_HEADERS);
@@ -174,6 +175,10 @@ export async function startFixtureServer(port = 18081) {
       );
       return;
     }
+    if (request.method === 'GET' && path === '/api/events/remaining') {
+      jsonResponse(response, 200, { max: 0, current: 0 });
+      return;
+    }
     if (request.method === 'GET' && path === '/api/events') {
       jsonResponse(response, 200, {
         events: [],
@@ -185,7 +190,15 @@ export async function startFixtureServer(port = 18081) {
       return;
     }
     if (request.method === 'GET' && path === `/api/events/${FIXTURE_EVENT_ID}`) {
-      jsonResponse(response, 200, fixtureEvent());
+      jsonResponse(response, 200, currentEvent);
+      return;
+    }
+    if (request.method === 'PUT' && path === `/api/events/${FIXTURE_EVENT_ID}`) {
+      const body = await readJsonBody(request);
+      if (typeof body.status === 'string') {
+        currentEvent = { ...currentEvent, status: body.status };
+      }
+      jsonResponse(response, 200, currentEvent);
       return;
     }
     if (path.startsWith('/api/')) {
