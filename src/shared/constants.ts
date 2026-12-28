@@ -4,6 +4,7 @@ export const EVENT_STATUS = {
   ACTIVE: 'active',
   CANCELLED: 'cancelled',
   COMPLETED: 'completed',
+  POSTPONED: 'postponed',
 } as const satisfies Record<string, EventStatus>;
 
 export const SCHEDULE_MODE = {

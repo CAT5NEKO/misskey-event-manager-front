@@ -164,11 +164,13 @@ export function isEventExpired(event: EventStatusSource): boolean {
   return Boolean(expiry && new Date(expiry) < new Date());
 }
 
-export type EventPhase = 'recruiting' | 'needs_finalize' | 'confirmed' | 'past' | 'cancelled';
+export type EventPhase =
+  'recruiting' | 'needs_finalize' | 'confirmed' | 'past' | 'cancelled' | 'postponed';
 
 export function eventPhase(event: EventStatusSource, now: Date = new Date()): EventPhase {
   if (event.status === EVENT_STATUS.CANCELLED) return 'cancelled';
   if (event.status === EVENT_STATUS.COMPLETED) return 'past';
+  if (event.status === EVENT_STATUS.POSTPONED) return 'postponed';
   const nowTime = now.getTime();
   const deadline = event.deadline ? new Date(event.deadline) : null;
   const eventDate = event.event_date ? new Date(event.event_date) : null;
@@ -196,6 +198,7 @@ export function getEventStatus(
 ): { label: string; tone: BadgeTone } {
   const phase = eventPhase(event, now);
   if (phase === 'cancelled') return { label: '中止', tone: 'danger' };
+  if (phase === 'postponed') return { label: '延期', tone: 'warning' };
   if (phase === 'past') return { label: '終了', tone: 'neutral' };
   if (phase === 'needs_finalize') return { label: '回答期限切れ', tone: 'warning' };
   if (phase === 'confirmed') return { label: '日程確定', tone: 'info' };

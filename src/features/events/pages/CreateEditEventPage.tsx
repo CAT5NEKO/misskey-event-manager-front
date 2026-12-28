@@ -9,6 +9,7 @@ import type {
   CreateEventInput,
   Event,
   EventLimitInfo,
+  EventStatus,
   ScheduleMode,
   UpdateEventInput,
 } from '@shared/types';
@@ -47,8 +48,9 @@ import {
   tomorrowISODate,
 } from '../lib/schedule';
 
-const statusTabs = [
+const statusTabs: Array<{ value: EventStatus; label: string }> = [
   { value: EVENT_STATUS.ACTIVE, label: '募集中' },
+  { value: EVENT_STATUS.POSTPONED, label: '延期' },
   { value: EVENT_STATUS.CANCELLED, label: '中止' },
   { value: EVENT_STATUS.COMPLETED, label: '終了' },
 ];
@@ -83,7 +85,7 @@ export function CreateEditEventPage() {
   const [notifTiming, setNotifTiming] = useState<number[]>([]);
   const [customTiming, setCustomTiming] = useState('');
   const [timingUnit, setTimingUnit] = useState('60');
-  const [status, setStatus] = useState<string>(EVENT_STATUS.ACTIVE);
+  const [status, setStatus] = useState<EventStatus>(EVENT_STATUS.ACTIVE);
   const [linkOnly, setLinkOnly] = useState(false);
   const [loginRequired, setLoginRequired] = useState(false);
   const [scheduleMode, setScheduleMode] = useState<ScheduleMode>(SCHEDULE_MODE.NORMAL);
@@ -121,6 +123,12 @@ export function CreateEditEventPage() {
 
   const isCreator = !isEdit || user?.id === creatorId;
   const deadlineIsFuture = Boolean(deadline && new Date(deadline) > new Date());
+  const scheduleFixed =
+    scheduleMode === SCHEDULE_MODE.AMBIGUOUS ? Boolean(finalizedAt) : Boolean(eventDate);
+  const availableStatusTabs = statusTabs.filter(
+    (tab) =>
+      tab.value !== EVENT_STATUS.POSTPONED || scheduleFixed || status === EVENT_STATUS.POSTPONED,
+  );
   const canEditCandidates =
     scheduleMode === SCHEDULE_MODE.AMBIGUOUS &&
     (!isEdit || (status === EVENT_STATUS.ACTIVE && !finalizedAt && deadlineIsFuture));
@@ -495,13 +503,31 @@ export function CreateEditEventPage() {
                 maxLength={200}
               />
             </Field>
-            <Field label="説明">
+            <Field
+              label="イベントの説明"
+              hint="参加者に表示されます。日程や持ち物、注意事項などを自由に記載できます。"
+            >
               <Textarea
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                rows={3}
+                rows={5}
                 maxLength={5000}
+                placeholder="イベントの内容、集合場所、持ち物など"
               />
+              <p className="text-right text-xs text-ds-text-muted">{description.length} / 5000</p>
+            </Field>
+            <Field
+              label="補足メモ"
+              hint="イベントの説明とは別に、参加者へ短い注記として表示されます（任意）"
+            >
+              <Textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                rows={2}
+                maxLength={255}
+                placeholder="定員や注意事項など、短い補足があれば"
+              />
+              <p className="text-right text-xs text-ds-text-muted">{notes.length} / 255</p>
             </Field>
           </section>
 
@@ -769,7 +795,9 @@ export function CreateEditEventPage() {
                         {finalizedAt
                           ? '日程が確定済みのため候補日は変更できません。'
                           : status !== EVENT_STATUS.ACTIVE
-                            ? '終了または中止のため候補日は変更できません。'
+                            ? status === EVENT_STATUS.POSTPONED
+                              ? '延期のため候補日は変更できません。'
+                              : '終了または中止のため候補日は変更できません。'
                             : '回答期限を過ぎているため候補日は変更できません。'}
                       </p>
                     )}
@@ -819,24 +847,14 @@ export function CreateEditEventPage() {
                 </span>
               </summary>
               <div className="mt-4 space-y-4">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Field label="場所">
-                    <Input
-                      type="text"
-                      value={location}
-                      onChange={(e) => setLocation(e.target.value)}
-                      maxLength={255}
-                    />
-                  </Field>
-                  <Field label="メモ">
-                    <Input
-                      type="text"
-                      value={notes}
-                      onChange={(e) => setNotes(e.target.value)}
-                      maxLength={255}
-                    />
-                  </Field>
-                </div>
+                <Field label="場所">
+                  <Input
+                    type="text"
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    maxLength={255}
+                  />
+                </Field>
 
                 <Field
                   label="連絡ツールURL"
@@ -963,7 +981,7 @@ export function CreateEditEventPage() {
                 {isEdit && (
                   <Field label="ステータス">
                     <Tabs
-                      items={statusTabs}
+                      items={availableStatusTabs}
                       value={status}
                       onChange={setStatus}
                       variant="segmented"

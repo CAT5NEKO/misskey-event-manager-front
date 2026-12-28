@@ -187,6 +187,7 @@ describe('isEventExpired', () => {
   it('is expired for any non-active status', () => {
     expect(isEventExpired(makeEvent({ status: 'cancelled', deadline: FUTURE }))).toBe(true);
     expect(isEventExpired(makeEvent({ status: 'completed' }))).toBe(true);
+    expect(isEventExpired(makeEvent({ status: 'postponed', deadline: FUTURE }))).toBe(true);
   });
 
   it('follows the effective expiry for normal events', () => {
@@ -328,6 +329,11 @@ describe('eventPhase', () => {
         event: makeEvent({ status: 'cancelled', event_date: after }),
         want: 'cancelled',
       },
+      {
+        name: 'postponed',
+        event: makeEvent({ status: 'postponed', event_date: after }),
+        want: 'postponed',
+      },
     ];
     for (const c of cases) {
       expect(eventPhase(c.event, NOW), c.name).toBe(c.want);
@@ -336,9 +342,13 @@ describe('eventPhase', () => {
 });
 
 describe('getEventStatus', () => {
-  it('prioritizes cancelled/completed', () => {
+  it('prioritizes cancelled/completed/postponed', () => {
     expect(getEventStatus(makeEvent({ status: 'cancelled' })).label).toBe('中止');
     expect(getEventStatus(makeEvent({ status: 'completed' })).label).toBe('終了');
+    expect(getEventStatus(makeEvent({ status: 'postponed' }))).toEqual({
+      label: '延期',
+      tone: 'warning',
+    });
   });
 
   it('labels finalized ambiguous as 日程確定/終了 by event_date', () => {
