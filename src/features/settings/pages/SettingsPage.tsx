@@ -129,6 +129,7 @@ export function SettingsPage() {
   const profileBioCount = countProfileBioChars(profileBio);
   const profileBioTooLong = profileBioCount > PROFILE_BIO_MAX_LENGTH;
   const profileBioTooLongMessage = `自己紹介文は${PROFILE_BIO_MAX_LENGTH}文字以内で入力してください`;
+  const profileBioEmpty = profileBio.trim() === '';
 
   let misskeyImportDisabledReason: string | null = null;
   if (misskeyBioState.status === 'loading') {
@@ -137,9 +138,9 @@ export function SettingsPage() {
     misskeyImportDisabledReason = 'Misskeyのプロフィールに自己紹介文が設定されていません';
   } else if (misskeyBioState.status === 'error') {
     misskeyImportDisabledReason = misskeyBioState.message;
-  } else if (misskeyBioApplied) {
+  } else if (misskeyBioApplied && !profileBioEmpty) {
     misskeyImportDisabledReason = 'すでに反映済みです。内容を確認して保存してください';
-  } else if (bioEdited) {
+  } else if (bioEdited && !profileBioEmpty) {
     misskeyImportDisabledReason = '自己紹介文を編集したため、Misskeyのプロフィールは反映できません';
   } else if (profileLoading) {
     misskeyImportDisabledReason = 'プロフィール設定を読み込み中...';

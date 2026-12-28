@@ -439,6 +439,20 @@ async function runScenarios() {
     'manual edit disabled reason missing',
   );
   await screenshot('pc/chromium/11-settings-misskey-profile-manual-edit.png');
+  setTextareaValue('#profile-bio', '   ');
+  await waitForMisskeyImportButtonEnabled();
+  assert(
+    evalBool(
+      `!${misskeyImportButtonExpression()}.parentElement?.getAttribute('title')`,
+    ),
+    'cleared bio should remove disabled tooltip',
+  );
+  await screenshot('pc/chromium/13-settings-misskey-profile-cleared.png');
+  await clickButton('Misskeyのプロフィールを反映');
+  await waitForExpression(
+    `document.querySelector('#profile-bio')?.value === ${JSON.stringify(alphaMisskeyBio)}`,
+    'cleared bio could not be reflected again',
+  );
 
   await setState({
     knownHosts: ['alpha.example'],

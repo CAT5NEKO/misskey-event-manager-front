@@ -237,7 +237,7 @@ describe('SettingsPage misskey profile import', () => {
     expect(screen.getByText(message)).toBeTruthy();
   });
 
-  it('disables the button permanently after a manual edit', async () => {
+  it('disables the button after a manual edit and re-enables it when cleared', async () => {
     renderPage();
 
     const textarea = await screen.findByDisplayValue('既存の自己紹介');
@@ -252,6 +252,31 @@ describe('SettingsPage misskey profile import', () => {
     expect(buttonTitle()).toBe('自己紹介文を編集したため、Misskeyのプロフィールは反映できません');
     fireEvent.click(misskeyButton());
     expect((textarea as HTMLTextAreaElement).value).toBe('既存の自己紹介');
+
+    fireEvent.change(textarea, { target: { value: '   ' } });
+    await waitFor(() => expect(misskeyButton().disabled).toBe(false));
+    expect(buttonTitle()).toBeNull();
+    fireEvent.click(misskeyButton());
+    expect((textarea as HTMLTextAreaElement).value).toBe('Misskeyの自己紹介\n😀');
+    expect(misskeyButton().disabled).toBe(true);
+    expect(misskeyFetchCount).toBe(1);
+  });
+
+  it('allows reflecting again after clearing an applied bio without refetching', async () => {
+    renderPage();
+
+    const textarea = (await screen.findByDisplayValue('既存の自己紹介')) as HTMLTextAreaElement;
+    await waitFor(() => expect(misskeyButton().disabled).toBe(false));
+    fireEvent.click(misskeyButton());
+    expect(textarea.value).toBe('Misskeyの自己紹介\n😀');
+    expect(misskeyButton().disabled).toBe(true);
+
+    fireEvent.change(textarea, { target: { value: '' } });
+    await waitFor(() => expect(misskeyButton().disabled).toBe(false));
+    expect(buttonTitle()).toBeNull();
+    fireEvent.click(misskeyButton());
+    expect(textarea.value).toBe('Misskeyの自己紹介\n😀');
+    expect(misskeyFetchCount).toBe(1);
   });
 
   it('accepts 1500 characters and blocks 1501 character saves', async () => {
