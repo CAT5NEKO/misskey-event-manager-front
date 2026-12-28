@@ -2,7 +2,12 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FIXTURE_EVENT_ID, FIXTURE_TOKENS, FIXTURE_USERS } from './fixture-server.mjs';
+import {
+  FIXTURE_EVENT_ID,
+  FIXTURE_MISSKEY_BIOS,
+  FIXTURE_TOKENS,
+  FIXTURE_USERS,
+} from './fixture-server.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BASE_URL = process.env.E2E_BASE_URL || 'http://127.0.0.1:4173';
@@ -150,6 +155,30 @@ async function clickButton(text) {
     return true;
   })()`);
   assert(clicked, `button not found: ${labels.join(' / ')}`);
+}
+
+function misskeyImportButtonExpression() {
+  return `Array.from(document.querySelectorAll('button')).find((item) => (item.textContent || '').includes('Misskeyのプロフィールを反映'))`;
+}
+
+async function waitForMisskeyImportButtonEnabled() {
+  await waitForExpression(
+    `(() => { const button = ${misskeyImportButtonExpression()}; return !!button && !button.disabled; })()`,
+    'misskey profile import button did not become enabled',
+  );
+}
+
+function setTextareaValue(selector, value) {
+  runAb(
+    ['eval', '--stdin'],
+    `(() => {
+      const element = document.querySelector(${JSON.stringify(selector)});
+      if (!element) throw new Error('textarea not found');
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+      setter.call(element, ${JSON.stringify(value)});
+      element.dispatchEvent(new Event('input', { bubbles: true }));
+    })();`,
+  );
 }
 
 async function waitForPreview(url) {
@@ -347,6 +376,106 @@ async function runScenarios() {
   assert(evalBool(`document.body.innerText.includes('0 / 255')`), 'notes counter missing');
   await screenshot('pc/chromium/07-event-form-memo.png');
 
+  await setState({
+    knownHosts: ['alpha.example'],
+    sessions: [sessionFor(alpha, FIXTURE_TOKENS.alpha)],
+    active: 0,
+  });
+  open(`${BASE_URL}/settings`);
+  waitText('アカウント設定');
+  await waitForExpression(
+    `document.querySelector('#profile-bio')?.value === '以前の自己紹介文'`,
+    'initial profile bio did not load',
+  );
+  await waitForMisskeyImportButtonEnabled();
+  await screenshot('pc/chromium/09-settings-misskey-profile.png');
+  await clickButton('Misskeyのプロフィールを反映');
+  const alphaMisskeyBio = FIXTURE_MISSKEY_BIOS[alpha.id];
+  await waitForExpression(
+    `document.querySelector('#profile-bio')?.value === ${JSON.stringify(alphaMisskeyBio)}`,
+    'misskey bio was not reflected into the textarea',
+  );
+  assert(
+    evalBool(
+      `document.body.innerText.includes('Misskeyのプロフィールを反映しました。内容を確認して保存してください')`,
+    ),
+    'misskey profile reflected status missing',
+  );
+  assertEqual(
+    evalValue(
+      `(() => { const button = ${misskeyImportButtonExpression()}; return button.parentElement?.getAttribute('title'); })()`,
+    ),
+    'すでに反映済みです。内容を確認して保存してください',
+    'reflected button tooltip',
+  );
+  assertEqual(
+    evalValue(`document.querySelector('#hide-past-events')?.getAttribute('aria-checked')`),
+    'true',
+    'hide past events changed by import',
+  );
+  await screenshot('pc/chromium/10-settings-misskey-profile-reflected.png');
+  await clickButton('プロフィールを保存');
+  waitText('プロフィールを保存しました');
+
+  open(`${BASE_URL}/settings`);
+  waitText('アカウント設定');
+  await waitForExpression(
+    `document.querySelector('#profile-bio')?.value === ${JSON.stringify(alphaMisskeyBio)}`,
+    'saved misskey bio did not persist',
+  );
+  await waitForMisskeyImportButtonEnabled();
+  setTextareaValue('#profile-bio', `${alphaMisskeyBio}\n手入力`);
+  await waitForExpression(
+    `(() => {
+      const button = ${misskeyImportButtonExpression()};
+      return !!button && button.disabled && button.parentElement?.getAttribute('title') === '自己紹介文を編集したため、Misskeyのプロフィールは反映できません';
+    })()`,
+    'manual edit did not disable misskey profile import',
+  );
+  assert(
+    evalBool(
+      `document.body.innerText.includes('自己紹介文を編集したため、Misskeyのプロフィールは反映できません')`,
+    ),
+    'manual edit disabled reason missing',
+  );
+  await screenshot('pc/chromium/11-settings-misskey-profile-manual-edit.png');
+  setTextareaValue('#profile-bio', '   ');
+  await waitForMisskeyImportButtonEnabled();
+  assert(
+    evalBool(
+      `!${misskeyImportButtonExpression()}.parentElement?.getAttribute('title')`,
+    ),
+    'cleared bio should remove disabled tooltip',
+  );
+  await screenshot('pc/chromium/13-settings-misskey-profile-cleared.png');
+  await clickButton('Misskeyのプロフィールを反映');
+  await waitForExpression(
+    `document.querySelector('#profile-bio')?.value === ${JSON.stringify(alphaMisskeyBio)}`,
+    'cleared bio could not be reflected again',
+  );
+
+  await setState({
+    knownHosts: ['alpha.example'],
+    sessions: [sessionFor(beta, FIXTURE_TOKENS.beta)],
+    active: 0,
+  });
+  open(`${BASE_URL}/settings`);
+  waitText('アカウント設定');
+  await waitForExpression(
+    `(() => {
+      const button = ${misskeyImportButtonExpression()};
+      return !!button && button.disabled && button.parentElement?.getAttribute('title') === 'Misskeyのプロフィールに自己紹介文が設定されていません';
+    })()`,
+    'empty misskey bio did not disable the import button',
+  );
+  assert(
+    evalBool(
+      `document.body.innerText.includes('Misskeyのプロフィールに自己紹介文が設定されていません')`,
+    ),
+    'empty misskey bio reason missing',
+  );
+  await screenshot('pc/chromium/12-settings-misskey-profile-empty.png');
+
   runAb(['set', 'viewport', '390', '844']);
   await setState({ knownHosts });
   open(`${BASE_URL}/login?from=unknown.example&redirect=${encodeURIComponent(eventPath)}`);
@@ -399,6 +528,30 @@ async function runScenarios() {
   assert(evalBool(`document.body.innerText.includes('0 / 255')`), 'mobile notes counter missing');
   await screenshot('mobile/chromium/04-event-form-memo.png');
 
+  await setState({
+    knownHosts: ['alpha.example'],
+    sessions: [sessionFor(alpha, FIXTURE_TOKENS.alpha)],
+    active: 0,
+  });
+  open(`${BASE_URL}/settings`);
+  waitText('アカウント設定');
+  await waitForMisskeyImportButtonEnabled();
+  assert(
+    evalBool(`document.documentElement.scrollWidth <= window.innerWidth`),
+    'mobile settings has horizontal overflow',
+  );
+  await screenshot('mobile/chromium/07-settings-misskey-profile.png');
+  await clickButton('Misskeyのプロフィールを反映');
+  await waitForExpression(
+    `(() => { const button = ${misskeyImportButtonExpression()}; return !!button && button.disabled; })()`,
+    'mobile misskey profile import did not apply',
+  );
+  assert(
+    evalBool(`document.documentElement.scrollWidth <= window.innerWidth`),
+    'mobile reflected settings has horizontal overflow',
+  );
+  await screenshot('mobile/chromium/08-settings-misskey-profile-reflected.png');
+
   runAb(['set', 'viewport', '320', '640']);
   await setState({
     knownHosts: ['alpha.example'],
@@ -435,6 +588,24 @@ async function runScenarios() {
     '320px event form has horizontal overflow',
   );
   await screenshot('mobile/chromium/06-event-form-memo-320.png');
+
+  open(`${BASE_URL}/settings`);
+  waitText('アカウント設定');
+  await waitForMisskeyImportButtonEnabled();
+  assert(
+    evalBool(`document.documentElement.scrollWidth <= window.innerWidth`),
+    '320px settings has horizontal overflow',
+  );
+  await clickButton('Misskeyのプロフィールを反映');
+  await waitForExpression(
+    `(() => { const button = ${misskeyImportButtonExpression()}; return !!button && button.disabled; })()`,
+    '320px misskey profile import did not apply',
+  );
+  assert(
+    evalBool(`document.documentElement.scrollWidth <= window.innerWidth`),
+    '320px reflected settings has horizontal overflow',
+  );
+  await screenshot('mobile/chromium/09-settings-misskey-profile-320.png');
 
   runAb(['set', 'viewport', '1280', '900']);
   await setState({

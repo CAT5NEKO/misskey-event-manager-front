@@ -1,5 +1,5 @@
 import { api } from '@shared/api/client';
-import type { ProfileSettings, User } from '@shared/types';
+import type { MisskeyProfileBio, ProfileSettings, User } from '@shared/types';
 
 export function updateNotifyOnEventDay(enabled: boolean): Promise<User> {
   return api<User>('/auth/me/settings', {
@@ -20,4 +20,8 @@ export function updateProfileSettings(
     method: 'PUT',
     body: JSON.stringify({ bio, hide_past_events: hidePastEvents }),
   });
+}
+
+export function getMisskeyProfileBio(): Promise<MisskeyProfileBio> {
+  return api<MisskeyProfileBio>('/auth/me/profile/misskey');
 }

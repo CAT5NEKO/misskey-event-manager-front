@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@shared/api/client';
 import type { User } from '@shared/types';
-import { getProfileSettings, updateNotifyOnEventDay, updateProfileSettings } from './settingsApi';
+import {
+  getMisskeyProfileBio,
+  getProfileSettings,
+  updateNotifyOnEventDay,
+  updateProfileSettings,
+} from './settingsApi';
 
 vi.mock('@shared/api/client', () => ({
   api: vi.fn(),
@@ -89,10 +94,33 @@ describe('profile settings API', () => {
   });
 
   it('propagates profile update failures', async () => {
-    mockedApi.mockRejectedValueOnce(new Error('自己紹介文は200文字以内で入力してください'));
+    mockedApi.mockRejectedValueOnce(new Error('自己紹介文は1500文字以内で入力してください'));
 
     await expect(updateProfileSettings('x', false)).rejects.toThrow(
-      '自己紹介文は200文字以内で入力してください',
+      '自己紹介文は1500文字以内で入力してください',
+    );
+  });
+});
+
+describe('misskey profile bio API', () => {
+  beforeEach(() => {
+    mockedApi.mockReset();
+  });
+
+  it('loads the bio from the misskey profile endpoint', async () => {
+    mockedApi.mockResolvedValueOnce({ bio: 'Misskeyの自己紹介' });
+
+    const result = await getMisskeyProfileBio();
+
+    expect(result).toEqual({ bio: 'Misskeyの自己紹介' });
+    expect(mockedApi).toHaveBeenCalledWith('/auth/me/profile/misskey');
+  });
+
+  it('propagates misskey profile fetch failures', async () => {
+    mockedApi.mockRejectedValueOnce(new Error('Misskeyのプロフィールを取得できませんでした'));
+
+    await expect(getMisskeyProfileBio()).rejects.toThrow(
+      'Misskeyのプロフィールを取得できませんでした',
     );
   });
 });
