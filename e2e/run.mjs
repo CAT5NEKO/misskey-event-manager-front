@@ -399,6 +399,43 @@ async function runScenarios() {
   assert(evalBool(`document.body.innerText.includes('0 / 255')`), 'mobile notes counter missing');
   await screenshot('mobile/chromium/04-event-form-memo.png');
 
+  runAb(['set', 'viewport', '320', '640']);
+  await setState({
+    knownHosts: ['alpha.example'],
+    sessions: [sessionFor(alpha, FIXTURE_TOKENS.alpha)],
+    active: 0,
+  });
+  open(eventUrl);
+  waitText('合成テスト予定');
+  await clickButton('その他の操作');
+  assert(
+    evalBool(`(() => {
+      const menu = document.querySelector('[role="menu"]');
+      if (!menu) return false;
+      const rect = menu.getBoundingClientRect();
+      return rect.left >= 0 && rect.right <= window.innerWidth && rect.top >= 0;
+    })()`),
+    '320px action menu is outside the viewport',
+  );
+  assert(
+    evalBool(`document.documentElement.scrollWidth <= window.innerWidth`),
+    '320px event detail has horizontal overflow',
+  );
+  await screenshot('mobile/chromium/05-event-detail-menu-320.png');
+  await clickButton('その他の操作');
+  await setState({
+    knownHosts: [],
+    sessions: [sessionFor(alpha, FIXTURE_TOKENS.alpha)],
+    active: 0,
+  });
+  open(`${BASE_URL}/events/new`);
+  waitText('イベントの説明');
+  assert(
+    evalBool(`document.documentElement.scrollWidth <= window.innerWidth`),
+    '320px event form has horizontal overflow',
+  );
+  await screenshot('mobile/chromium/06-event-form-memo-320.png');
+
   runAb(['set', 'viewport', '1280', '900']);
   await setState({
     knownHosts: ['alpha.example'],
