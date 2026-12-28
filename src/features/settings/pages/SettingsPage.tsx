@@ -1,8 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@features/auth/hooks/useAuth';
-import { api } from '@shared/api/client';
-import { getProfileSettings, updateProfileSettings } from '@features/settings/lib/settingsApi';
+import { ApiError, api } from '@shared/api/client';
+import type { MisskeyProfileBio } from '@shared/types';
+import {
+  getMisskeyProfileBio,
+  getProfileSettings,
+  updateProfileSettings,
+} from '@features/settings/lib/settingsApi';
 import { PROFILE_BIO_MAX_LENGTH, countProfileBioChars } from '@features/settings/lib/profileBio';
 import {
   Badge,
@@ -17,6 +22,15 @@ import {
   useAlert,
   useConfirm,
 } from '@design-system/index';
+
+const MISSKEY_PROFILE_HINT_ID = 'misskey-profile-bio-hint';
+const MISSKEY_PROFILE_FETCH_MESSAGE = 'Misskeyのプロフィールを取得できませんでした';
+
+type MisskeyProfileBioState =
+  | { status: 'loading' }
+  | { status: 'ready'; bio: string }
+  | { status: 'empty' }
+  | { status: 'error'; message: string };
 
 export function SettingsPage() {
   const {
@@ -41,6 +55,15 @@ export function SettingsPage() {
   const [profileLoadError, setProfileLoadError] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileMessage, setProfileMessage] = useState<string | null>(null);
+  const [misskeyBioState, setMisskeyBioState] = useState<MisskeyProfileBioState>({
+    status: 'loading',
+  });
+  const [misskeyBioApplied, setMisskeyBioApplied] = useState(false);
+  const [bioEdited, setBioEdited] = useState(false);
+  const misskeyBioRequestRef = useRef<{
+    userId: string;
+    promise: Promise<MisskeyProfileBio>;
+  } | null>(null);
 
   useEffect(() => {
     api<{ allow_self_delete: boolean }>('/app/config')
@@ -49,7 +72,14 @@ export function SettingsPage() {
   }, []);
 
   useEffect(() => {
+    const userId = user?.id;
+    if (!userId) return;
     let active = true;
+    setProfileLoading(true);
+    setProfileLoadError(false);
+    setProfileMessage(null);
+    setBioEdited(false);
+    setMisskeyBioApplied(false);
     getProfileSettings()
       .then((settings) => {
         if (!active) return;
@@ -65,16 +95,70 @@ export function SettingsPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [user?.id]);
+
+  useEffect(() => {
+    const userId = user?.id;
+    if (!userId) return;
+    let active = true;
+    setMisskeyBioState({ status: 'loading' });
+    let request = misskeyBioRequestRef.current;
+    if (!request || request.userId !== userId) {
+      request = { userId, promise: getMisskeyProfileBio() };
+      misskeyBioRequestRef.current = request;
+    }
+    request.promise
+      .then((result) => {
+        if (!active) return;
+        const bio = typeof result.bio === 'string' ? result.bio : '';
+        setMisskeyBioState(bio.trim() === '' ? { status: 'empty' } : { status: 'ready', bio });
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        const message =
+          err instanceof ApiError && (err.status === 429 || err.status === 502)
+            ? err.message
+            : MISSKEY_PROFILE_FETCH_MESSAGE;
+        setMisskeyBioState({ status: 'error', message });
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
 
   const profileBioCount = countProfileBioChars(profileBio);
   const profileBioTooLong = profileBioCount > PROFILE_BIO_MAX_LENGTH;
+  const profileBioTooLongMessage = `自己紹介文は${PROFILE_BIO_MAX_LENGTH}文字以内で入力してください`;
+
+  let misskeyImportDisabledReason: string | null = null;
+  if (misskeyBioState.status === 'loading') {
+    misskeyImportDisabledReason = 'Misskeyのプロフィールを確認中...';
+  } else if (misskeyBioState.status === 'empty') {
+    misskeyImportDisabledReason = 'Misskeyのプロフィールに自己紹介文が設定されていません';
+  } else if (misskeyBioState.status === 'error') {
+    misskeyImportDisabledReason = misskeyBioState.message;
+  } else if (misskeyBioApplied) {
+    misskeyImportDisabledReason = 'すでに反映済みです。内容を確認して保存してください';
+  } else if (bioEdited) {
+    misskeyImportDisabledReason = '自己紹介文を編集したため、Misskeyのプロフィールは反映できません';
+  } else if (profileLoading) {
+    misskeyImportDisabledReason = 'プロフィール設定を読み込み中...';
+  } else if (savingProfile) {
+    misskeyImportDisabledReason = 'プロフィールを保存中...';
+  }
+
+  const handleImportMisskeyProfile = () => {
+    if (misskeyBioState.status !== 'ready' || misskeyImportDisabledReason) return;
+    setProfileBio(misskeyBioState.bio);
+    setMisskeyBioApplied(true);
+    setProfileMessage('Misskeyのプロフィールを反映しました。内容を確認して保存してください');
+  };
 
   const handleProfileSave = async () => {
     if (profileBioTooLong) {
       await alert({
         title: 'エラー',
-        message: '自己紹介文は200文字以内で入力してください',
+        message: profileBioTooLongMessage,
         tone: 'danger',
       });
       return;
@@ -240,6 +324,7 @@ export function SettingsPage() {
                   value={profileBio}
                   onChange={(e) => {
                     setProfileBio(e.target.value);
+                    setBioEdited(true);
                     setProfileMessage(null);
                   }}
                   disabled={profileLoading || savingProfile}
@@ -254,6 +339,26 @@ export function SettingsPage() {
                     }`}
                   >
                     {profileBioCount} / {PROFILE_BIO_MAX_LENGTH}
+                  </span>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <span title={misskeyImportDisabledReason ?? undefined} className="inline-flex">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={handleImportMisskeyProfile}
+                      disabled={misskeyImportDisabledReason !== null}
+                      aria-describedby={MISSKEY_PROFILE_HINT_ID}
+                    >
+                      Misskeyのプロフィールを反映
+                    </Button>
+                  </span>
+                  <span
+                    id={MISSKEY_PROFILE_HINT_ID}
+                    className="min-w-0 break-words text-xs text-ds-text-muted"
+                  >
+                    {misskeyImportDisabledReason ??
+                      `@${user.misskey_username}@${user.misskey_host} の自己紹介文を入力欄に反映します`}
                   </span>
                 </div>
               </div>

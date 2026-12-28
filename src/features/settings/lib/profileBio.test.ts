@@ -9,7 +9,8 @@ describe('countProfileBioChars', () => {
     expect(countProfileBioChars('👨‍👩‍👧‍👦')).toBe(7);
   });
 
-  it('compares the 200 character boundary by code point', () => {
+  it('uses the 1500 character limit and compares the boundary by code point', () => {
+    expect(PROFILE_BIO_MAX_LENGTH).toBe(1500);
     expect(countProfileBioChars('あ'.repeat(PROFILE_BIO_MAX_LENGTH))).toBe(PROFILE_BIO_MAX_LENGTH);
     expect(countProfileBioChars('😀'.repeat(PROFILE_BIO_MAX_LENGTH))).toBe(PROFILE_BIO_MAX_LENGTH);
     expect(countProfileBioChars('あ'.repeat(PROFILE_BIO_MAX_LENGTH + 1))).toBe(

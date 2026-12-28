@@ -163,6 +163,10 @@ export interface ProfileSettings {
   hide_past_events: boolean;
 }
 
+export interface MisskeyProfileBio {
+  bio: string;
+}
+
 export interface ProfileEvent {
   id: string;
   title: string;

@@ -39,6 +39,16 @@ export const FIXTURE_TOKENS = {
   expired: 'fixture-token-expired',
 };
 
+export const FIXTURE_MISSKEY_BIOS = {
+  [FIXTURE_USERS.alpha.id]: 'Misskeyのプロフィールから反映した自己紹介文です。\n絵文字😀もそのまま。',
+  [FIXTURE_USERS.beta.id]: '',
+};
+
+const FIXTURE_INITIAL_PROFILES = {
+  [FIXTURE_USERS.alpha.id]: { bio: '以前の自己紹介文', hide_past_events: true },
+  [FIXTURE_USERS.beta.id]: { bio: '', hide_past_events: false },
+};
+
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
@@ -123,6 +133,12 @@ function userForToken(token) {
 export async function startFixtureServer(port = 18081) {
   const baseUrl = `http://127.0.0.1:${port}`;
   let currentEvent = fixtureEvent();
+  const profiles = new Map(
+    Object.entries(FIXTURE_INITIAL_PROFILES).map(([userId, profile]) => [
+      userId,
+      { ...profile },
+    ]),
+  );
   const server = http.createServer(async (request, response) => {
     if (request.method === 'OPTIONS') {
       response.writeHead(204, CORS_HEADERS);
@@ -157,6 +173,40 @@ export async function startFixtureServer(port = 18081) {
     if (request.method === 'POST' && path === '/api/auth/revoke') {
       jsonResponse(response, 200, { ok: true });
       return;
+    }
+    if (request.method === 'GET' && path === '/api/auth/me/profile/misskey') {
+      const user = userForToken(bearerToken(request));
+      if (!user) {
+        jsonResponse(response, 401, { error: '認証が必要です' });
+        return;
+      }
+      jsonResponse(response, 200, { bio: FIXTURE_MISSKEY_BIOS[user.id] ?? '' });
+      return;
+    }
+    if (path === '/api/auth/me/profile') {
+      const user = userForToken(bearerToken(request));
+      if (!user) {
+        jsonResponse(response, 401, { error: '認証が必要です' });
+        return;
+      }
+      const profile = profiles.get(user.id) ?? { bio: '', hide_past_events: false };
+      if (request.method === 'GET') {
+        jsonResponse(response, 200, profile);
+        return;
+      }
+      if (request.method === 'PUT') {
+        const body = await readJsonBody(request);
+        const updated = {
+          bio: typeof body.bio === 'string' ? body.bio : profile.bio,
+          hide_past_events:
+            typeof body.hide_past_events === 'boolean'
+              ? body.hide_past_events
+              : profile.hide_past_events,
+        };
+        profiles.set(user.id, updated);
+        jsonResponse(response, 200, updated);
+        return;
+      }
     }
     if (request.method === 'POST' && path === '/api/auth/login') {
       const body = await readJsonBody(request);
