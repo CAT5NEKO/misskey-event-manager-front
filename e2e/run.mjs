@@ -139,14 +139,17 @@ async function setState(state) {
 }
 
 async function clickButton(text) {
+  const labels = Array.isArray(text) ? text : [text];
   const clicked = evalBool(`(() => {
+    const labels = ${JSON.stringify(labels)};
     const button = Array.from(document.querySelectorAll('button'))
-      .find((item) => (item.textContent || '').includes(${JSON.stringify(text)}));
+      .find((item) => labels.some((label) =>
+        (item.textContent || '').includes(label) || (item.getAttribute('aria-label') || '').includes(label)));
     if (!button) return false;
     button.click();
     return true;
   })()`);
-  assert(clicked, `button not found: ${text}`);
+  assert(clicked, `button not found: ${labels.join(' / ')}`);
 }
 
 async function waitForPreview(url) {
@@ -260,6 +263,11 @@ async function runScenarios() {
     evalBool(`document.body.innerText.includes('Misskeyでログイン')`),
     'public login link missing',
   );
+  assert(
+    evalBool(`document.body.innerText.includes('イベントの説明')`),
+    'description block missing',
+  );
+  assert(evalBool(`document.body.innerText.includes('補足メモ')`), 'notes callout missing');
   assertEqual(
     evalValue(`sessionStorage.getItem('miSchedule_login_hint') !== null`),
     true,
@@ -308,13 +316,17 @@ async function runScenarios() {
      window.open = (value) => { window.__opened = value; return null; };`,
   );
   await clickButton('共有');
-  waitText('コピー完了');
+  await screenshot('pc/chromium/06-event-detail-share.png');
+  await clickButton('リンクをコピー');
+  await waitForExpression('window.__copied !== null', 'copy link did not run');
   const copied = evalValue('window.__copied');
   const copiedUrl = new URL(copied);
   assertEqual(copiedUrl.pathname, eventPath, 'copied share path');
   assertEqual(copiedUrl.searchParams.get('via'), 'alpha.example', 'copied share via');
   assert(!copiedUrl.searchParams.has('from'), 'copied share from must be removed');
+  await clickButton(['共有', 'コピー完了']);
   await clickButton('Misskeyで共有');
+  await waitForExpression('window.__opened !== null', 'Misskey share did not open');
   const opened = evalValue('window.__opened');
   const misskeyShare = new URL(opened);
   assertEqual(misskeyShare.origin, 'https://alpha.example', 'Misskey share origin');
@@ -322,7 +334,18 @@ async function runScenarios() {
   assertEqual(misskeyShare.searchParams.get('text'), '合成テスト予定', 'Misskey share text');
   const sharedTarget = new URL(misskeyShare.searchParams.get('url'));
   assertEqual(sharedTarget.searchParams.get('via'), 'alpha.example', 'Misskey share target via');
-  await screenshot('pc/chromium/06-event-detail-share.png');
+
+  await setState({
+    knownHosts: [],
+    sessions: [sessionFor(alpha, FIXTURE_TOKENS.alpha)],
+    active: 0,
+  });
+  open(`${BASE_URL}/events/new`);
+  waitText('イベントの説明');
+  assert(evalBool(`document.body.innerText.includes('補足メモ')`), 'memo field missing in form');
+  assert(evalBool(`document.body.innerText.includes('0 / 5000')`), 'description counter missing');
+  assert(evalBool(`document.body.innerText.includes('0 / 255')`), 'notes counter missing');
+  await screenshot('pc/chromium/07-event-form-memo.png');
 
   runAb(['set', 'viewport', '390', '844']);
   await setState({ knownHosts });
@@ -341,6 +364,96 @@ async function runScenarios() {
     'mobile expired screen has horizontal overflow',
   );
   await screenshot('mobile/chromium/02-login-expired-session.png');
+
+  await setState({
+    knownHosts: ['alpha.example'],
+    sessions: [sessionFor(alpha, FIXTURE_TOKENS.alpha)],
+    active: 0,
+  });
+  open(eventUrl);
+  waitText('合成テスト予定');
+  await clickButton('その他の操作');
+  assert(
+    evalBool(`(() => {
+      const menu = document.querySelector('[role="menu"]');
+      if (!menu) return false;
+      const rect = menu.getBoundingClientRect();
+      return rect.left >= 0 && rect.right <= window.innerWidth && rect.top >= 0;
+    })()`),
+    'mobile action menu is outside the viewport',
+  );
+  await screenshot('mobile/chromium/03-event-detail-menu.png');
+  await clickButton('その他の操作');
+
+  await setState({
+    knownHosts: [],
+    sessions: [sessionFor(alpha, FIXTURE_TOKENS.alpha)],
+    active: 0,
+  });
+  open(`${BASE_URL}/events/new`);
+  waitText('イベントの説明');
+  assert(
+    evalBool(`document.documentElement.scrollWidth <= window.innerWidth`),
+    'mobile event form has horizontal overflow',
+  );
+  assert(evalBool(`document.body.innerText.includes('0 / 255')`), 'mobile notes counter missing');
+  await screenshot('mobile/chromium/04-event-form-memo.png');
+
+  runAb(['set', 'viewport', '320', '640']);
+  await setState({
+    knownHosts: ['alpha.example'],
+    sessions: [sessionFor(alpha, FIXTURE_TOKENS.alpha)],
+    active: 0,
+  });
+  open(eventUrl);
+  waitText('合成テスト予定');
+  await clickButton('その他の操作');
+  assert(
+    evalBool(`(() => {
+      const menu = document.querySelector('[role="menu"]');
+      if (!menu) return false;
+      const rect = menu.getBoundingClientRect();
+      return rect.left >= 0 && rect.right <= window.innerWidth && rect.top >= 0;
+    })()`),
+    '320px action menu is outside the viewport',
+  );
+  assert(
+    evalBool(`document.documentElement.scrollWidth <= window.innerWidth`),
+    '320px event detail has horizontal overflow',
+  );
+  await screenshot('mobile/chromium/05-event-detail-menu-320.png');
+  await clickButton('その他の操作');
+  await setState({
+    knownHosts: [],
+    sessions: [sessionFor(alpha, FIXTURE_TOKENS.alpha)],
+    active: 0,
+  });
+  open(`${BASE_URL}/events/new`);
+  waitText('イベントの説明');
+  assert(
+    evalBool(`document.documentElement.scrollWidth <= window.innerWidth`),
+    '320px event form has horizontal overflow',
+  );
+  await screenshot('mobile/chromium/06-event-form-memo-320.png');
+
+  runAb(['set', 'viewport', '1280', '900']);
+  await setState({
+    knownHosts: ['alpha.example'],
+    sessions: [sessionFor(alpha, FIXTURE_TOKENS.alpha)],
+    active: 0,
+  });
+  open(eventUrl);
+  waitText('合成テスト予定');
+  await clickButton('その他の操作');
+  await clickButton('延期');
+  waitText('延期にする');
+  await clickButton('延期にする');
+  await waitForExpression(
+    `document.body.innerText.includes('このイベントは延期されています。')`,
+    'postponed banner did not appear',
+  );
+  assert(evalBool(`document.body.innerText.includes('延期')`), 'postponed badge missing');
+  await screenshot('pc/chromium/08-event-detail-postponed.png');
 }
 
 function startFixtureUrl() {

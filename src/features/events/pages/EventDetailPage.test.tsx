@@ -158,7 +158,9 @@ describe('EventDetailPage public view and sharing', () => {
     authState.user = { ...creatorUser, id: 'viewer-1', misskey_host: 'beta.example' };
     renderPage();
     expect(await screen.findByRole('heading', { name: 'テストイベント' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Misskeyで共有' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '共有' }));
+    expect(screen.getByRole('menuitem', { name: 'Misskeyで共有' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'その他の操作' })).toBeNull();
   });
 
   it('copies and shares event links with the active account instance', async () => {
@@ -173,13 +175,16 @@ describe('EventDetailPage public view and sharing', () => {
     await screen.findByRole('heading', { name: 'テストイベント' });
 
     fireEvent.click(screen.getByRole('button', { name: '共有' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'リンクをコピー' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
     const copied = new URL(writeText.mock.calls[0][0] as string);
     expect(copied.pathname).toBe('/events/evt-1');
     expect(copied.searchParams.get('via')).toBe('alpha.example');
     expect(copied.searchParams.has('from')).toBe(false);
+    expect(screen.queryByRole('menu')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Misskeyで共有' }));
+    fireEvent.click(screen.getByRole('button', { name: 'コピー完了' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Misskeyで共有' }));
     expect(open).toHaveBeenCalledTimes(1);
     const shareUrl = new URL(open.mock.calls[0][0] as string);
     expect(shareUrl.origin).toBe('https://alpha.example');
@@ -188,5 +193,105 @@ describe('EventDetailPage public view and sharing', () => {
     expect(new URL(shareUrl.searchParams.get('url') ?? '').searchParams.get('via')).toBe(
       'alpha.example',
     );
+  });
+
+  it('renders description as the main body and supplemental notes as a callout', async () => {
+    apiMock.mockImplementation(async (path: string) => {
+      if (path === '/app/name') return { name: currentAppName };
+      if (path === `/events/${eventFixture.id}`) {
+        return { ...eventFixture, notes: '持ち物があります。\n雨天決行です。' };
+      }
+      throw new Error(`unexpected api call: ${path}`);
+    });
+    renderPage();
+    await screen.findByRole('heading', { name: 'テストイベント' });
+    expect(screen.getByRole('heading', { name: 'イベントの説明' })).toBeTruthy();
+    expect(screen.getByText('補足メモ')).toBeTruthy();
+    expect(screen.getByText(/持ち物があります/)).toBeTruthy();
+  });
+
+  it('shows owner actions in the menu and closes it with Escape or outside click', async () => {
+    authState.user = creatorUser;
+    renderPage();
+    await screen.findByRole('heading', { name: 'テストイベント' });
+    const trigger = screen.getByRole('button', { name: 'その他の操作' });
+    fireEvent.click(trigger);
+    expect(screen.getByRole('menuitem', { name: '編集' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: '中止' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: '削除' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: '延期' })).toBeNull();
+    expect(document.activeElement?.getAttribute('role')).toBe('menuitem');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('その他の操作');
+
+    fireEvent.click(trigger);
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('postpones a scheduled event with confirmation and updates the view', async () => {
+    authState.user = creatorUser;
+    let currentEvent: Event = {
+      ...eventFixture,
+      event_date: new Date(Date.now() + 86400000).toISOString(),
+    };
+    apiMock.mockImplementation(async (path: string, options?: RequestInit) => {
+      if (path === '/app/name') return { name: currentAppName };
+      if (path === `/events/${eventFixture.id}`) {
+        if (options?.method === 'PUT') {
+          currentEvent = { ...currentEvent, status: 'postponed' };
+        }
+        return currentEvent;
+      }
+      throw new Error(`unexpected api call: ${path}`);
+    });
+    renderPage();
+    await screen.findByRole('heading', { name: 'テストイベント' });
+    fireEvent.click(screen.getByRole('button', { name: 'その他の操作' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: '延期' }));
+    expect(screen.getByRole('heading', { name: 'イベント延期' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '延期にする' }));
+    expect(await screen.findByText('このイベントは延期されています。')).toBeTruthy();
+    expect(screen.getAllByText('延期').length).toBeGreaterThan(0);
+    expect(apiMock).toHaveBeenCalledWith(
+      `/events/${eventFixture.id}`,
+      expect.objectContaining({
+        method: 'PUT',
+        body: JSON.stringify({ status: 'postponed' }),
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'その他の操作' }));
+    expect(screen.queryByRole('menuitem', { name: '延期' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: '編集' })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: '削除' })).toBeTruthy();
+  });
+
+  it('disables the management menu while postponing and reports errors', async () => {
+    authState.user = creatorUser;
+    let rejectPut = (_error: Error) => {};
+    apiMock.mockImplementation(async (path: string, options?: RequestInit) => {
+      if (path === '/app/name') return { name: currentAppName };
+      if (path === `/events/${eventFixture.id}`) {
+        if (options?.method === 'PUT') {
+          return new Promise((_, reject) => {
+            rejectPut = reject;
+          });
+        }
+        return { ...eventFixture, event_date: new Date(Date.now() + 86400000).toISOString() };
+      }
+      throw new Error(`unexpected api call: ${path}`);
+    });
+    renderPage();
+    await screen.findByRole('heading', { name: 'テストイベント' });
+    fireEvent.click(screen.getByRole('button', { name: 'その他の操作' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: '延期' }));
+    fireEvent.click(screen.getByRole('button', { name: '延期にする' }));
+    const trigger = screen.getByRole('button', { name: 'その他の操作' }) as HTMLButtonElement;
+    await waitFor(() => expect(trigger.disabled).toBe(true));
+    rejectPut(new Error('延期エラー'));
+    expect(await screen.findByText('延期エラー')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    await waitFor(() => expect(trigger.disabled).toBe(false));
   });
 });

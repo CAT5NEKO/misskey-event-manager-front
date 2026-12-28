@@ -13,7 +13,7 @@ export interface User {
 }
 
 export type ScheduleMode = 'normal' | 'ambiguous';
-export type EventStatus = 'active' | 'cancelled' | 'completed';
+export type EventStatus = 'active' | 'cancelled' | 'completed' | 'postponed';
 export type ParticipantStatus = 'attending' | 'declined' | 'pending';
 export type AvailabilityMark = '' | 'o' | 't' | 'x';
 

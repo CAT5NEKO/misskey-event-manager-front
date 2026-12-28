@@ -4,10 +4,14 @@ import {
   IconArrowLeft,
   IconBan,
   IconCalendarEvent,
+  IconCalendarPause,
   IconCheck,
+  IconDots,
   IconEdit,
   IconExternalLink,
+  IconLink,
   IconMapPin,
+  IconNote,
   IconShare,
   IconTrash,
 } from '@tabler/icons-react';
@@ -22,6 +26,7 @@ import {
   type BadgeTone,
   Button,
   ButtonLink,
+  Info,
   Input,
   PageContainer,
   Panel,
@@ -29,6 +34,7 @@ import {
   useAlert,
   useConfirm,
 } from '@design-system/index';
+import { ActionMenu, type ActionMenuItem } from '../components/ActionMenu';
 import { ScheduleAvailabilityTable } from '../components/ScheduleAvailabilityTable';
 import { FinalizeDialog } from '../components/FinalizeDialog';
 import { LoginPromptDialog } from '../components/LoginPromptDialog';
@@ -95,6 +101,7 @@ export function EventDetailPage() {
   const [ownMarks, setOwnMarks] = useState<AvailabilityMark[]>([]);
   const [finalizeOpen, setFinalizeOpen] = useState(false);
   const [finalizing, setFinalizing] = useState(false);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
   const [loadError, setLoadError] = useState<'login_required' | 'not_found' | null>(null);
   const [loginPromptOpen, setLoginPromptOpen] = useState(false);
   const [privateImageUrl, setPrivateImageUrl] = useState<string | null>(null);
@@ -327,8 +334,15 @@ export function EventDetailPage() {
       confirmLabel: '削除',
     });
     if (!ok) return;
-    await api(`/events/${id}`, { method: 'DELETE' });
-    navigate('/');
+    setUpdatingStatus(true);
+    try {
+      await api(`/events/${id}`, { method: 'DELETE' });
+      navigate('/');
+    } catch (err) {
+      if (mountedRef.current) await showError(err, '削除に失敗しました');
+    } finally {
+      if (mountedRef.current) setUpdatingStatus(false);
+    }
   };
 
   const handleCancel = async () => {
@@ -339,11 +353,39 @@ export function EventDetailPage() {
       confirmLabel: '中止にする',
     });
     if (!ok) return;
-    await api(`/events/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify({ status: EVENT_STATUS.CANCELLED }),
+    setUpdatingStatus(true);
+    try {
+      await api(`/events/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ status: EVENT_STATUS.CANCELLED }),
+      });
+      await fetchEvent();
+    } catch (err) {
+      if (mountedRef.current) await showError(err, '中止に失敗しました');
+    } finally {
+      if (mountedRef.current) setUpdatingStatus(false);
+    }
+  };
+
+  const handlePostpone = async () => {
+    const ok = await confirm({
+      title: 'イベント延期',
+      message: 'このイベントを延期にしますか？参加者の方へ通知されます。',
+      confirmLabel: '延期にする',
     });
-    fetchEvent();
+    if (!ok) return;
+    setUpdatingStatus(true);
+    try {
+      await api(`/events/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ status: EVENT_STATUS.POSTPONED }),
+      });
+      await fetchEvent();
+    } catch (err) {
+      if (mountedRef.current) await showError(err, '延期に失敗しました');
+    } finally {
+      if (mountedRef.current) setUpdatingStatus(false);
+    }
   };
 
   if (loading) {
@@ -423,6 +465,69 @@ export function EventDetailPage() {
     event.participants?.filter((p) => p.status === PARTICIPANT_STATUS.PENDING).length || 0;
   const declinedCount =
     event.participants?.filter((p) => p.status === PARTICIPANT_STATUS.DECLINED).length || 0;
+  const canPostpone =
+    event.status === EVENT_STATUS.ACTIVE &&
+    (event.schedule_mode === SCHEDULE_MODE.AMBIGUOUS
+      ? Boolean(event.finalized_at)
+      : Boolean(event.event_date));
+  const shareItems: ActionMenuItem[] = [
+    {
+      key: 'copy',
+      label: copied ? 'コピー完了' : 'リンクをコピー',
+      icon: copied ? <IconCheck size={16} /> : <IconLink size={16} />,
+      onClick: () => void handleShare(),
+    },
+    ...(user
+      ? [
+          {
+            key: 'misskey',
+            label: 'Misskeyで共有',
+            icon: <IconExternalLink size={16} />,
+            onClick: handleMisskeyShare,
+          },
+        ]
+      : []),
+  ];
+  const managementItems: ActionMenuItem[] = [
+    ...(!isExpired
+      ? [
+          {
+            key: 'edit',
+            label: '編集',
+            icon: <IconEdit size={16} />,
+            onClick: () => navigate(`/events/${event.id}/edit`),
+          },
+        ]
+      : []),
+    ...(canPostpone
+      ? [
+          {
+            key: 'postpone',
+            label: '延期',
+            icon: <IconCalendarPause size={16} />,
+            onClick: () => void handlePostpone(),
+          },
+        ]
+      : []),
+    ...(event.status === EVENT_STATUS.ACTIVE
+      ? [
+          {
+            key: 'cancel',
+            label: '中止',
+            icon: <IconBan size={16} />,
+            onClick: () => void handleCancel(),
+          },
+        ]
+      : []),
+    {
+      key: 'delete',
+      label: '削除',
+      icon: <IconTrash size={16} />,
+      onClick: () => void handleDelete(),
+      tone: 'danger' as const,
+      separatorBefore: true,
+    },
+  ];
 
   return (
     <PageContainer>
@@ -447,40 +552,28 @@ export function EventDetailPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" size="sm" onClick={handleShare}>
-              {copied ? <IconCheck size={16} /> : <IconShare size={16} />}
-              <span>{copied ? 'コピー完了' : '共有'}</span>
-            </Button>
-            {user && (
-              <Button variant="secondary" size="sm" onClick={handleMisskeyShare}>
-                <IconExternalLink size={16} />
-                <span>Misskeyで共有</span>
-              </Button>
-            )}
-
-            {(isCreator || isAdmin) && !isExpired && (
-              <ButtonLink to={`/events/${event.id}/edit`} variant="secondary" size="sm">
-                <IconEdit size={16} />
-                <span>編集</span>
-              </ButtonLink>
-            )}
-
-            {(isCreator || isAdmin) && event.status === EVENT_STATUS.ACTIVE && (
-              <Button variant="secondary" size="sm" onClick={handleCancel}>
-                <IconBan size={16} />
-                <span>中止</span>
-              </Button>
-            )}
-
+          <div className="flex items-center gap-2 self-end sm:self-auto">
+            <ActionMenu
+              label={copied ? 'コピー完了' : '共有'}
+              icon={copied ? <IconCheck size={18} /> : <IconShare size={18} />}
+              items={shareItems}
+            />
             {(isCreator || isAdmin) && (
-              <Button variant="danger" size="sm" onClick={handleDelete}>
-                <IconTrash size={16} />
-                <span>削除</span>
-              </Button>
+              <ActionMenu
+                label="その他の操作"
+                icon={<IconDots size={18} />}
+                items={managementItems}
+                disabled={updatingStatus}
+              />
             )}
           </div>
         </div>
+
+        {event.status === EVENT_STATUS.POSTPONED && (
+          <Info tone="warning" className="mt-4">
+            このイベントは延期されています。
+          </Info>
+        )}
 
         {event.has_ogp_image && (
           <div className="mt-4">
@@ -498,6 +591,34 @@ export function EventDetailPage() {
                 alt="OGP画像"
                 className="max-w-full h-auto rounded-ds-md border-[0.5px] border-ds-border"
               />
+            )}
+          </div>
+        )}
+
+        {(event.description || event.notes) && (
+          <div className="mt-5 space-y-4">
+            {event.description && (
+              <section>
+                <h2 className="text-xs font-medium text-ds-text-muted">イベントの説明</h2>
+                <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-ds-text">
+                  {event.description}
+                </p>
+              </section>
+            )}
+            {event.notes && (
+              <div className="flex items-start gap-2 rounded-ds-md border-[0.5px] border-ds-border bg-ds-surface-hover px-3.5 py-3">
+                <IconNote
+                  size={16}
+                  className="mt-0.5 shrink-0 text-ds-text-muted"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-ds-text-muted">補足メモ</p>
+                  <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-ds-text">
+                    {event.notes}
+                  </p>
+                </div>
+              </div>
             )}
           </div>
         )}
@@ -579,14 +700,6 @@ export function EventDetailPage() {
               <dd className="mt-0.5 text-sm text-ds-text">{formatDate(event.deadline)}</dd>
             </div>
           )}
-          {event.description && (
-            <div>
-              <dt className="text-xs font-medium text-ds-text-muted">説明</dt>
-              <dd className="mt-0.5 whitespace-pre-wrap text-sm text-ds-text">
-                {event.description}
-              </dd>
-            </div>
-          )}
           {contactUrl && contactHost && (
             <div>
               <dt className="text-xs font-medium text-ds-text-muted">連絡ツール</dt>
@@ -604,12 +717,6 @@ export function EventDetailPage() {
                   <span className="shrink-0 text-xs text-ds-text-muted">を開く</span>
                 </a>
               </dd>
-            </div>
-          )}
-          {event.notes && (
-            <div>
-              <dt className="text-xs font-medium text-ds-text-muted">メモ</dt>
-              <dd className="mt-0.5 whitespace-pre-wrap text-sm text-ds-text">{event.notes}</dd>
             </div>
           )}
           {event.notification_timing && event.notification_timing.length > 0 && (
