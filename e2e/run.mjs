@@ -9,6 +9,10 @@ const BASE_URL = process.env.E2E_BASE_URL || 'http://127.0.0.1:4173';
 const API_PORT = 18081;
 const ARTIFACT_DIR = process.env.E2E_ARTIFACT_DIR;
 const SESSION = `misched_e2e_${process.pid}`;
+const COMMAND_TIMEOUT_MS = 60000;
+const WAIT_TIMEOUT_MS = 20000;
+const SERVER_START_TIMEOUT_MS = 30000;
+const POLL_INTERVAL_MS = 250;
 
 if (!ARTIFACT_DIR) {
   throw new Error('E2E_ARTIFACT_DIR is required');
@@ -46,7 +50,7 @@ function runAb(args, input) {
     env: { ...process.env, AGENT_BROWSER_ENGINE: 'chrome' },
     input,
     encoding: 'utf8',
-    timeout: 60000,
+    timeout: COMMAND_TIMEOUT_MS,
   });
   if (result.error) throw result.error;
   if (result.status !== 0) {
@@ -65,24 +69,31 @@ function waitText(text) {
   runAb(['wait', '--text', text]);
 }
 
-async function waitUrlIncludes(fragment, timeoutMs = 20000) {
+async function pollUntil(check, timeoutMs = WAIT_TIMEOUT_MS) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    if (getUrl().includes(fragment)) return;
-    await new Promise((resolve) => setTimeout(resolve, 250));
+    if (await check()) return true;
+    await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
   }
-  throw new Error(`url did not include ${JSON.stringify(fragment)}: ${getUrl()}`);
+  return false;
 }
 
-async function waitForExpression(expression, message, timeoutMs = 20000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    try {
-      if (evalBool(expression)) return;
-    } catch {}
-    await new Promise((resolve) => setTimeout(resolve, 250));
+async function waitUrlIncludes(fragment, timeoutMs = WAIT_TIMEOUT_MS) {
+  const matched = await pollUntil(() => getUrl().includes(fragment), timeoutMs);
+  if (!matched) {
+    throw new Error(`url did not include ${JSON.stringify(fragment)}: ${getUrl()}`);
   }
-  throw new Error(message);
+}
+
+async function waitForExpression(expression, message, timeoutMs = WAIT_TIMEOUT_MS) {
+  const matched = await pollUntil(() => {
+    try {
+      return evalBool(expression);
+    } catch {
+      return false;
+    }
+  }, timeoutMs);
+  if (!matched) throw new Error(message);
 }
 
 function getUrl() {
@@ -139,15 +150,17 @@ async function clickButton(text) {
 }
 
 async function waitForPreview(url) {
-  const deadline = Date.now() + 30000;
-  while (Date.now() < deadline) {
+  const ready = await pollUntil(async () => {
     try {
       const response = await fetch(url);
-      if (response.ok) return;
-    } catch {}
-    await new Promise((resolve) => setTimeout(resolve, 250));
+      return response.ok;
+    } catch {
+      return false;
+    }
+  }, SERVER_START_TIMEOUT_MS);
+  if (!ready) {
+    throw new Error(`preview server did not start at ${url}`);
   }
-  throw new Error(`preview server did not start at ${url}`);
 }
 
 async function runScenarios() {

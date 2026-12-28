@@ -111,10 +111,13 @@ function bearerToken(request) {
   return header.startsWith('Bearer ') ? header.slice('Bearer '.length) : '';
 }
 
+const TOKEN_USERS = new Map([
+  [FIXTURE_TOKENS.alpha, FIXTURE_USERS.alpha],
+  [FIXTURE_TOKENS.beta, FIXTURE_USERS.beta],
+]);
+
 function userForToken(token) {
-  if (token === FIXTURE_TOKENS.alpha) return FIXTURE_USERS.alpha;
-  if (token === FIXTURE_TOKENS.beta) return FIXTURE_USERS.beta;
-  return null;
+  return TOKEN_USERS.get(token) ?? null;
 }
 
 export async function startFixtureServer(port = 18081) {
