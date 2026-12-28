@@ -101,6 +101,7 @@ export function EventDetailPage() {
   const [ownMarks, setOwnMarks] = useState<AvailabilityMark[]>([]);
   const [finalizeOpen, setFinalizeOpen] = useState(false);
   const [finalizing, setFinalizing] = useState(false);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
   const [loadError, setLoadError] = useState<'login_required' | 'not_found' | null>(null);
   const [loginPromptOpen, setLoginPromptOpen] = useState(false);
   const [privateImageUrl, setPrivateImageUrl] = useState<string | null>(null);
@@ -333,8 +334,15 @@ export function EventDetailPage() {
       confirmLabel: '削除',
     });
     if (!ok) return;
-    await api(`/events/${id}`, { method: 'DELETE' });
-    navigate('/');
+    setUpdatingStatus(true);
+    try {
+      await api(`/events/${id}`, { method: 'DELETE' });
+      navigate('/');
+    } catch (err) {
+      if (mountedRef.current) await showError(err, '削除に失敗しました');
+    } finally {
+      if (mountedRef.current) setUpdatingStatus(false);
+    }
   };
 
   const handleCancel = async () => {
@@ -345,11 +353,18 @@ export function EventDetailPage() {
       confirmLabel: '中止にする',
     });
     if (!ok) return;
-    await api(`/events/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify({ status: EVENT_STATUS.CANCELLED }),
-    });
-    fetchEvent();
+    setUpdatingStatus(true);
+    try {
+      await api(`/events/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ status: EVENT_STATUS.CANCELLED }),
+      });
+      await fetchEvent();
+    } catch (err) {
+      if (mountedRef.current) await showError(err, '中止に失敗しました');
+    } finally {
+      if (mountedRef.current) setUpdatingStatus(false);
+    }
   };
 
   const handlePostpone = async () => {
@@ -359,6 +374,7 @@ export function EventDetailPage() {
       confirmLabel: '延期にする',
     });
     if (!ok) return;
+    setUpdatingStatus(true);
     try {
       await api(`/events/${id}`, {
         method: 'PUT',
@@ -367,6 +383,8 @@ export function EventDetailPage() {
       await fetchEvent();
     } catch (err) {
       if (mountedRef.current) await showError(err, '延期に失敗しました');
+    } finally {
+      if (mountedRef.current) setUpdatingStatus(false);
     }
   };
 
@@ -545,6 +563,7 @@ export function EventDetailPage() {
                 label="その他の操作"
                 icon={<IconDots size={18} />}
                 items={managementItems}
+                disabled={updatingStatus}
               />
             )}
           </div>

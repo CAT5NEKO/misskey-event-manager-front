@@ -220,8 +220,10 @@ describe('EventDetailPage public view and sharing', () => {
     expect(screen.getByRole('menuitem', { name: '中止' })).toBeTruthy();
     expect(screen.getByRole('menuitem', { name: '削除' })).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: '延期' })).toBeNull();
+    expect(document.activeElement?.getAttribute('role')).toBe('menuitem');
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('その他の操作');
 
     fireEvent.click(trigger);
     fireEvent.pointerDown(document.body);
@@ -263,5 +265,33 @@ describe('EventDetailPage public view and sharing', () => {
     expect(screen.queryByRole('menuitem', { name: '延期' })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: '編集' })).toBeNull();
     expect(screen.getByRole('menuitem', { name: '削除' })).toBeTruthy();
+  });
+
+  it('disables the management menu while postponing and reports errors', async () => {
+    authState.user = creatorUser;
+    let rejectPut = (_error: Error) => {};
+    apiMock.mockImplementation(async (path: string, options?: RequestInit) => {
+      if (path === '/app/name') return { name: currentAppName };
+      if (path === `/events/${eventFixture.id}`) {
+        if (options?.method === 'PUT') {
+          return new Promise((_, reject) => {
+            rejectPut = reject;
+          });
+        }
+        return { ...eventFixture, event_date: new Date(Date.now() + 86400000).toISOString() };
+      }
+      throw new Error(`unexpected api call: ${path}`);
+    });
+    renderPage();
+    await screen.findByRole('heading', { name: 'テストイベント' });
+    fireEvent.click(screen.getByRole('button', { name: 'その他の操作' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: '延期' }));
+    fireEvent.click(screen.getByRole('button', { name: '延期にする' }));
+    const trigger = screen.getByRole('button', { name: 'その他の操作' }) as HTMLButtonElement;
+    await waitFor(() => expect(trigger.disabled).toBe(true));
+    rejectPut(new Error('延期エラー'));
+    expect(await screen.findByText('延期エラー')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    await waitFor(() => expect(trigger.disabled).toBe(false));
   });
 });

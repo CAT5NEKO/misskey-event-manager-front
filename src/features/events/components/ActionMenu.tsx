@@ -15,22 +15,32 @@ interface ActionMenuProps {
   label: string;
   icon: ReactNode;
   items: ActionMenuItem[];
-  className?: string;
+  disabled?: boolean;
 }
 
-export function ActionMenu({ label, icon, items, className }: ActionMenuProps) {
+export function ActionMenu({ label, icon, items, disabled = false }: ActionMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
+    if (disabled) {
+      setOpen(false);
+      return;
+    }
+    const firstItem = menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]');
+    firstItem?.focus();
     const handlePointerDown = (event: PointerEvent) => {
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
         setOpen(false);
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') {
+        setOpen(false);
+        rootRef.current?.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')?.focus();
+      }
     };
     document.addEventListener('pointerdown', handlePointerDown);
     document.addEventListener('keydown', handleKeyDown);
@@ -38,12 +48,12 @@ export function ActionMenu({ label, icon, items, className }: ActionMenuProps) {
       document.removeEventListener('pointerdown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [open]);
+  }, [open, disabled]);
 
   if (items.length === 0) return null;
 
   return (
-    <div ref={rootRef} className={cn('relative', className)}>
+    <div ref={rootRef} className="relative">
       <Button
         variant="secondary"
         size="md"
@@ -52,12 +62,14 @@ export function ActionMenu({ label, icon, items, className }: ActionMenuProps) {
         aria-haspopup="menu"
         aria-expanded={open}
         title={label}
+        disabled={disabled}
         onClick={() => setOpen((current) => !current)}
       >
         {icon}
       </Button>
-      {open && (
+      {open && !disabled && (
         <div
+          ref={menuRef}
           role="menu"
           aria-label={label}
           className="absolute right-0 top-full z-50 mt-1 min-w-48 rounded-ds-lg border-[0.5px] border-ds-border bg-ds-surface p-1 shadow-ds"
