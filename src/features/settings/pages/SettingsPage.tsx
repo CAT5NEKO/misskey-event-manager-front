@@ -346,6 +346,7 @@ export function SettingsPage() {
                     <Button
                       variant="secondary"
                       size="sm"
+                      className="disabled:pointer-events-none"
                       onClick={handleImportMisskeyProfile}
                       disabled={misskeyImportDisabledReason !== null}
                       aria-describedby={MISSKEY_PROFILE_HINT_ID}
