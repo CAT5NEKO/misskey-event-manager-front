@@ -115,4 +115,130 @@ describe('api client authorization', () => {
       `/login?reason=session_expired&redirect=${encodeURIComponent('/events/1?tab=x')}`,
     );
   });
+
+  it('checks a stored session without mutating the active session', async () => {
+    const tokenA = makeToken(Math.floor(Date.now() / 1000) + 3600);
+    const tokenB = makeToken(Math.floor(Date.now() / 1000) + 3600);
+    storage.set(
+      'miSchedule_sessions',
+      JSON.stringify([
+        {
+          userId: 'u1',
+          jwt: tokenA,
+          refreshToken: 'refresh-a',
+          name: 'user-a',
+          username: 'user-a',
+          host: 'a.example',
+          isAdmin: false,
+          avatarUrl: null,
+        },
+        {
+          userId: 'u2',
+          jwt: tokenB,
+          refreshToken: 'refresh-b',
+          name: 'user-b',
+          username: 'user-b',
+          host: 'b.example',
+          isAdmin: false,
+          avatarUrl: null,
+        },
+      ]),
+    );
+    storage.set('miSchedule_active', '1');
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ id: 'u1', name: 'user-a', misskey_host: 'a.example' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    const { checkStoredSession } = await import('./client');
+    await expect(checkStoredSession(0)).resolves.toMatchObject({ id: 'u1' });
+    expect(fetchMock.mock.calls[0][0]).toContain('/api/auth/me');
+    expect((fetchMock.mock.calls[0][1] as RequestInit).headers).toMatchObject({
+      Authorization: `Bearer ${tokenA}`,
+    });
+    expect(storage.get('miSchedule_active')).toBe('1');
+    expect(assignMock).not.toHaveBeenCalled();
+  });
+
+  it('refreshes an expiring stored session before checking it', async () => {
+    const oldToken = makeToken(Math.floor(Date.now() / 1000) + 10);
+    const newToken = makeToken(Math.floor(Date.now() / 1000) + 3600);
+    setSession(oldToken, 'refresh-1');
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ jwt: newToken, refresh_token: 'refresh-2' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ id: 'u1', name: 'user', misskey_host: 'localhost:3000' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+
+    const { checkStoredSession } = await import('./client');
+    await expect(checkStoredSession(0)).resolves.toMatchObject({ id: 'u1' });
+    expect(fetchMock.mock.calls[0][0]).toContain('/api/auth/refresh');
+    expect((fetchMock.mock.calls[1][1] as RequestInit).headers).toMatchObject({
+      Authorization: `Bearer ${newToken}`,
+    });
+    const saved = JSON.parse(storage.get('miSchedule_sessions') ?? '[]');
+    expect(saved[0]).toMatchObject({ jwt: newToken, refreshToken: 'refresh-2' });
+    expect(assignMock).not.toHaveBeenCalled();
+  });
+
+  it('returns null for an expired stored session without redirecting and keeps other sessions', async () => {
+    const token = makeToken(Math.floor(Date.now() / 1000) + 3600);
+    storage.set(
+      'miSchedule_sessions',
+      JSON.stringify([
+        {
+          userId: 'u1',
+          jwt: token,
+          refreshToken: 'refresh-1',
+          name: 'user-a',
+          username: 'user-a',
+          host: 'a.example',
+          isAdmin: false,
+          avatarUrl: null,
+        },
+        {
+          userId: 'u2',
+          jwt: token,
+          refreshToken: 'refresh-2',
+          name: 'user-b',
+          username: 'user-b',
+          host: 'b.example',
+          isAdmin: false,
+          avatarUrl: null,
+        },
+      ]),
+    );
+    storage.set('miSchedule_active', '1');
+    fetchMock
+      .mockResolvedValueOnce(new Response('{"error":"expired"}', { status: 401 }))
+      .mockResolvedValueOnce(new Response('forbidden', { status: 403 }));
+
+    const { checkStoredSession } = await import('./client');
+    await expect(checkStoredSession(0)).resolves.toBeNull();
+    expect(assignMock).not.toHaveBeenCalled();
+    const saved = JSON.parse(storage.get('miSchedule_sessions') ?? '[]');
+    expect(saved).toHaveLength(1);
+    expect(saved[0].userId).toBe('u2');
+  });
+
+  it('returns null when a stored session check is forbidden and preserves the session', async () => {
+    const token = makeToken(Math.floor(Date.now() / 1000) + 3600);
+    setSession(token, 'refresh-1');
+    fetchMock.mockResolvedValueOnce(new Response('{"error":"blocked"}', { status: 403 }));
+    const { checkStoredSession } = await import('./client');
+    await expect(checkStoredSession(0)).resolves.toBeNull();
+    expect(assignMock).not.toHaveBeenCalled();
+    const saved = JSON.parse(storage.get('miSchedule_sessions') ?? '[]');
+    expect(saved).toHaveLength(1);
+  });
 });

@@ -33,6 +33,7 @@ import { ScheduleAvailabilityTable } from '../components/ScheduleAvailabilityTab
 import { FinalizeDialog } from '../components/FinalizeDialog';
 import { LoginPromptDialog } from '../components/LoginPromptDialog';
 import { containsHttpUrl, externalHost, mapsSearchUrl, toExternalUrl } from '../lib/links';
+import { buildMisskeyShareUrl, buildShareUrl } from '../lib/share';
 import {
   formatCandidateDate,
   formatCandidateDateLong,
@@ -178,12 +179,23 @@ export function EventDetailPage() {
 
   const handleShare = async () => {
     try {
-      await navigator.clipboard.writeText(window.location.href);
+      await navigator.clipboard.writeText(
+        buildShareUrl(window.location.href, user?.misskey_host ?? null),
+      );
       setCopied(true);
       setTimeout(() => {
         if (mountedRef.current) setCopied(false);
       }, 1500);
     } catch {}
+  };
+
+  const handleMisskeyShare = () => {
+    if (!event || !user) return;
+    const shareUrl = buildShareUrl(window.location.href, user.misskey_host);
+    const misskeyShareUrl = buildMisskeyShareUrl(user.misskey_host, event.title, shareUrl);
+    if (misskeyShareUrl) {
+      window.open(misskeyShareUrl, '_blank', 'noopener,noreferrer');
+    }
   };
 
   const handleJoin = async (status: string) => {
@@ -440,6 +452,12 @@ export function EventDetailPage() {
               {copied ? <IconCheck size={16} /> : <IconShare size={16} />}
               <span>{copied ? 'コピー完了' : '共有'}</span>
             </Button>
+            {user && (
+              <Button variant="secondary" size="sm" onClick={handleMisskeyShare}>
+                <IconExternalLink size={16} />
+                <span>Misskeyで共有</span>
+              </Button>
+            )}
 
             {(isCreator || isAdmin) && !isExpired && (
               <ButtonLink to={`/events/${event.id}/edit`} variant="secondary" size="sm">

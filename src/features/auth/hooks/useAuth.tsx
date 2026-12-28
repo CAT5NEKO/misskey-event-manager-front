@@ -5,14 +5,16 @@ import {
   addSession,
   removeSession,
   switchSession,
-  clearAllSessions,
   getCurrentAccessToken,
   getCurrentRefreshToken,
   ensureValidToken,
   isTokenExpiringSoon,
+  checkStoredSession,
 } from '@shared/api/client';
 import type { User, LoginResponse, CallbackResponse } from '@shared/types';
 import { updateNotifyOnEventDay } from '@features/settings/lib/settingsApi';
+import { recordKnownHost, removeKnownHostIfUnused } from '../lib/knownHosts';
+import { clearPendingLoginHint } from '../lib/loginHint';
 
 import { STORAGE_KEYS } from '@shared/storage';
 
@@ -33,6 +35,7 @@ interface AuthContextType {
   login: (host: string) => Promise<LoginResponse>;
   handleCallback: (session: string, csrfToken: string) => Promise<User>;
   handleAddAccountCallback: (session: string, csrfToken: string) => Promise<User>;
+  activateAccount: (index: number) => Promise<boolean>;
   switchAccount: (index: number) => Promise<void>;
   removeAccount: (index: number) => void;
   logout: () => Promise<void>;
@@ -49,6 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [, setSessionRevision] = useState(0);
 
   const sessions = getSessions().map((s) => ({
     userId: s.userId,
@@ -89,6 +93,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     fetchUser();
   }, [fetchUser]);
 
+  useEffect(() => {
+    if (user) clearPendingLoginHint();
+  }, [user]);
+
   const login = async (host: string): Promise<LoginResponse> => {
     const res = await api<LoginResponse>('/auth/login', {
       method: 'POST',
@@ -97,12 +105,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return res;
   };
 
-  const handleCallback = useCallback(async (session: string, csrfToken: string) => {
+  const handleAuthCallback = useCallback(async (session: string, csrfToken: string) => {
     const res = await api<CallbackResponse>('/auth/callback', {
       method: 'POST',
       body: JSON.stringify({ session, csrf_token: csrfToken }),
     });
-    clearAllSessions();
     addSession({
       userId: res.user.id,
       jwt: res.jwt,
@@ -113,33 +120,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAdmin: res.user.is_admin,
       avatarUrl: res.user.avatar_url,
     });
-    setActiveIndex(0);
+    const nextIndex = getSessions().findIndex((s) => s.userId === res.user.id);
+    if (nextIndex >= 0) {
+      switchSession(nextIndex);
+      setActiveIndex(nextIndex);
+    }
     setUser(res.user);
+    recordKnownHost(res.user.misskey_host);
+    clearPendingLoginHint();
+    setSessionRevision((value) => value + 1);
     return res.user;
   }, []);
 
-  const handleAddAccountCallback = useCallback(async (session: string, csrfToken: string) => {
-    const res = await api<CallbackResponse>('/auth/callback', {
-      method: 'POST',
-      body: JSON.stringify({ session, csrf_token: csrfToken }),
-    });
-    addSession({
-      userId: res.user.id,
-      jwt: res.jwt,
-      refreshToken: res.refresh_token,
-      name: res.user.name,
-      username: res.user.misskey_username,
-      host: res.user.misskey_host,
-      isAdmin: res.user.is_admin,
-      avatarUrl: res.user.avatar_url,
-    });
-    const newIndex = getSessions().findIndex((s) => s.userId === res.user.id);
-    if (newIndex >= 0) {
-      switchSession(newIndex);
-      setActiveIndex(newIndex);
+  const activateAccount = useCallback(async (index: number): Promise<boolean> => {
+    const target = getSessions()[index];
+    if (!target) return false;
+    const restoredUser = await checkStoredSession(index);
+    if (!restoredUser) {
+      setSessionRevision((value) => value + 1);
+      return false;
     }
-    setUser(res.user);
-    return res.user;
+    const nextIndex = getSessions().findIndex((s) => s.userId === target.userId);
+    if (nextIndex < 0) return false;
+    switchSession(nextIndex);
+    setActiveIndex(nextIndex);
+    setUser(restoredUser);
+    return true;
   }, []);
 
   const switchAccount = async (index: number) => {
@@ -172,7 +178,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const removeAccountHandler = (index: number) => {
+    const targetHost = getSessions()[index]?.host;
     removeSession(index);
+    removeKnownHostIfUnused(targetHost ?? '');
+    setSessionRevision((value) => value + 1);
     const remaining = getSessions();
     if (remaining.length === 0) {
       setUser(null);
@@ -194,7 +203,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await api('/auth/revoke', { method: 'POST' });
     } catch {}
+    const targetHost = getSessions()[activeIndex]?.host;
     removeSession(activeIndex);
+    removeKnownHostIfUnused(targetHost ?? '');
+    clearPendingLoginHint();
+    setSessionRevision((value) => value + 1);
     if (getSessions().length > 0) {
       const newIdx = Math.max(0, activeIndex - 1);
       switchSession(newIdx);
@@ -207,7 +220,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const deleteAccount = async () => {
     await api('/auth/account', { method: 'DELETE' });
+    const targetHost = getSessions()[activeIndex]?.host;
     removeSession(activeIndex);
+    removeKnownHostIfUnused(targetHost ?? '');
+    clearPendingLoginHint();
+    setSessionRevision((value) => value + 1);
     if (getSessions().length > 0) {
       const newIdx = Math.max(0, activeIndex - 1);
       switchSession(newIdx);
@@ -231,8 +248,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         loading,
         login,
-        handleCallback,
-        handleAddAccountCallback,
+        handleCallback: handleAuthCallback,
+        handleAddAccountCallback: handleAuthCallback,
+        activateAccount,
         switchAccount,
         removeAccount: removeAccountHandler,
         logout,

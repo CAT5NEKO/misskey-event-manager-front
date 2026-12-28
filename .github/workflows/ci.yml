@@ -48,9 +48,47 @@ jobs:
       - name: Type check and build
         run: npm run build
 
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install AgentBrowser
+        run: |
+          npm install -g agent-browser
+          agent-browser install --with-deps
+
+      - name: Build frontend for E2E
+        env:
+          VITE_API_URL: http://127.0.0.1:18081
+        run: npm run build
+
+      - name: Run browser E2E
+        env:
+          E2E_ARTIFACT_DIR: ${{ runner.temp }}/e2e-artifacts
+        run: npm run e2e
+
+      - name: Upload E2E artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-artifacts
+          path: ${{ runner.temp }}/e2e-artifacts
+          if-no-files-found: ignore
+
   notify-release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [test, build]
+    needs: [test, build, e2e]
     runs-on: ubuntu-latest
     steps:
       - name: Notify release workflow

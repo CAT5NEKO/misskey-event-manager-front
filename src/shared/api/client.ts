@@ -1,4 +1,5 @@
 import { STORAGE_KEYS } from '@shared/storage';
+import type { User } from '@shared/types';
 
 const API_BASE = (
   import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:8080' : '')
@@ -20,7 +21,7 @@ export function eventOGPImageUrl(id: string, version?: string | number): string 
   return `${API_BASE}/api/ogp/events/${id}/image${suffix}`;
 }
 
-interface Session {
+export interface StoredSession {
   userId: string;
   jwt: string;
   refreshToken: string;
@@ -31,7 +32,7 @@ interface Session {
   avatarUrl: string | null;
 }
 
-function loadSessions(): Session[] {
+function loadSessions(): StoredSession[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.SESSIONS);
     return raw ? JSON.parse(raw) : [];
@@ -40,11 +41,11 @@ function loadSessions(): Session[] {
   }
 }
 
-function saveSessions(newSessions: Session[]) {
+function saveSessions(newSessions: StoredSession[]) {
   localStorage.setItem(STORAGE_KEYS.SESSIONS, JSON.stringify(newSessions));
 }
 
-let sessions: Session[] = loadSessions();
+let sessions: StoredSession[] = loadSessions();
 let activeIndex: number = (() => {
   const idx = localStorage.getItem(STORAGE_KEYS.ACTIVE_SESSION);
   return idx ? parseInt(idx, 10) : 0;
@@ -77,16 +78,16 @@ async function withRefreshLock<T>(callback: () => Promise<T>): Promise<T> {
   return locks.request('miSchedule-token-refresh', callback);
 }
 
-export function getSessions(): Session[] {
+export function getSessions(): StoredSession[] {
   return sessions;
 }
 
-export function getActiveSession(): Session | null {
+export function getActiveSession(): StoredSession | null {
   if (sessions.length === 0 || activeIndex >= sessions.length) return null;
   return sessions[activeIndex];
 }
 
-export function addSession(session: Session) {
+export function addSession(session: StoredSession) {
   const existing = sessions.findIndex((s) => s.userId === session.userId);
   if (existing >= 0) {
     sessions[existing] = session;
@@ -238,6 +239,43 @@ export async function ensureValidToken(): Promise<boolean> {
   });
   refreshPromises.set(session.userId, promise);
   return promise;
+}
+
+async function fetchMe(jwt: string): Promise<Response | null> {
+  try {
+    return await fetch(`${API_BASE}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${jwt}` },
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function checkStoredSession(index: number): Promise<User | null> {
+  sessions = loadSessions();
+  const target = sessions[index];
+  if (!target) return null;
+
+  if (!target.jwt || isTokenExpiringSoon(target.jwt)) {
+    if (!target.refreshToken || !(await refreshAccessToken(target.userId, target.refreshToken))) {
+      return null;
+    }
+  }
+
+  let current = loadSessions().find((session) => session.userId === target.userId);
+  if (!current?.jwt) return null;
+
+  let res = await fetchMe(current.jwt);
+  if (!res) return null;
+  if (res.status === HTTP_STATUS.UNAUTHORIZED && current.refreshToken) {
+    if (!(await refreshAccessToken(target.userId, current.refreshToken))) return null;
+    current = loadSessions().find((session) => session.userId === target.userId);
+    if (!current?.jwt) return null;
+    res = await fetchMe(current.jwt);
+    if (!res) return null;
+  }
+  if (!res.ok) return null;
+  return (await res.json()) as User;
 }
 
 const checkAndRefreshToken = async () => {
