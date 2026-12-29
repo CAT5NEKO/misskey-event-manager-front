@@ -5,6 +5,7 @@ import { refreshAppName } from '@shared/hooks/useAppName';
 import { applyBrandingSnapshot } from '@shared/hooks/useBranding';
 import {
   DEFAULT_ACCENT_COLOR,
+  accentContrastWithSurface,
   applyThemeToDocument,
   deriveTheme,
   hasLowSurfaceContrast,
@@ -252,14 +253,15 @@ export function BrandingSettingsSection() {
                   onChange={(e) => handleColorPicker(e.target.value)}
                   className="h-9 w-12 cursor-pointer rounded-ds-md border-[0.5px] border-ds-border bg-ds-surface p-1"
                 />
-                <Input
-                  id="branding-accent-hex"
-                  type="text"
-                  value={hexInput}
-                  onChange={(e) => handleHexChange(e.target.value)}
-                  className="w-32"
-                  aria-invalid={Boolean(hexError)}
-                />
+                <div className="w-32 shrink-0">
+                  <Input
+                    id="branding-accent-hex"
+                    type="text"
+                    value={hexInput}
+                    onChange={(e) => handleHexChange(e.target.value)}
+                    aria-invalid={Boolean(hexError)}
+                  />
+                </div>
                 <Button
                   variant="secondary"
                   size="sm"
@@ -285,7 +287,7 @@ export function BrandingSettingsSection() {
                 リンク色のプレビュー
               </span>
               <span className="text-xs text-ds-text-muted">
-                背景とのコントラスト {hasLowSurfaceContrast(accentColor) ? '2.4未満' : '2.4以上'}
+                背景とのコントラスト {accentContrastWithSurface(accentColor).toFixed(2)}:1
               </span>
             </div>
           </div>
@@ -311,7 +313,7 @@ export function BrandingSettingsSection() {
               </div>
               <div className="space-y-2">
                 <p className="text-xs text-ds-text-muted">OGP画像</p>
-                <div className="aspect-[1200/630] w-full overflow-hidden rounded-ds-lg border-[0.5px] border-ds-border bg-ds-bg">
+                <div className="aspect-[1200/630] w-full max-w-[420px] overflow-hidden rounded-ds-lg border-[0.5px] border-ds-border bg-ds-bg">
                   <img
                     src={previewOgUrl}
                     alt="OGP画像のプレビュー"
