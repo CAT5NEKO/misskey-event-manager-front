@@ -1,48 +1,20 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Button, Spinner, Tabs } from '@design-system/index';
 import { cn } from '@design-system/lib/cn';
+import {
+  ICON_SIZE,
+  MAX_ZOOM,
+  OG_HEIGHT,
+  OG_WIDTH,
+  computeCropGeometry,
+  type CropGeometry,
+  type CropPreset,
+  type CropState,
+} from '../lib/brandingCrop';
 
 export interface CroppedBrandingImages {
   icon: Blob;
   ogImage: Blob;
-}
-
-type CropPreset = 'icon' | 'og';
-
-interface CropState {
-  zoom: number;
-  cx: number;
-  cy: number;
-}
-
-interface CropGeometry {
-  cropW: number;
-  cropH: number;
-  cx: number;
-  cy: number;
-}
-
-const ICON_SIZE = 512;
-const OG_WIDTH = 1200;
-const OG_HEIGHT = 630;
-const MAX_ZOOM = 4;
-
-function aspectFor(preset: CropPreset): number {
-  return preset === 'icon' ? 1 : OG_WIDTH / OG_HEIGHT;
-}
-
-function computeGeometry(
-  image: { width: number; height: number },
-  preset: CropPreset,
-  state: CropState,
-): CropGeometry {
-  const ratio = aspectFor(preset);
-  const baseW = Math.min(image.width, image.height * ratio);
-  const cropW = baseW / state.zoom;
-  const cropH = cropW / ratio;
-  const clampedX = Math.min(Math.max(state.cx, cropW / 2), image.width - cropW / 2);
-  const clampedY = Math.min(Math.max(state.cy, cropH / 2), image.height - cropH / 2);
-  return { cropW, cropH, cx: clampedX, cy: clampedY };
 }
 
 function cropToBlob(
@@ -98,6 +70,11 @@ export function BrandingImageCropDialog({ file, onCancel, onApply }: BrandingIma
   const [saving, setSaving] = useState(false);
   const viewportRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const onCancelRef = useRef(onCancel);
+  const savingRef = useRef(saving);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  onCancelRef.current = onCancel;
+  savingRef.current = saving;
   const dragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -128,25 +105,63 @@ export function BrandingImageCropDialog({ file, onCancel, onApply }: BrandingIma
   }, [file]);
 
   useEffect(() => {
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialogRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !saving) {
+      if (event.key === 'Escape') {
+        if (!savingRef.current) {
+          event.preventDefault();
+          onCancelRef.current();
+        }
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), [href], select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((element) => element.tabIndex !== -1);
+      if (focusable.length === 0) {
         event.preventDefault();
-        onCancel();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (!active || !focusable.includes(active)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
+      if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
     document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onCancel, saving]);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      const previous = previousFocusRef.current;
+      if (previous && document.contains(previous)) {
+        previous.focus();
+      }
+    };
+  }, []);
 
   const state = crops[preset];
-  const geometry = image ? computeGeometry(image, preset, state) : null;
+  const geometry = image ? computeCropGeometry(image, preset, state) : null;
 
   const updateCrop = (next: Partial<CropState>) => {
     setCrops((prev) => {
       const merged = { ...prev[preset], ...next };
       if (image) {
-        const computed = computeGeometry(image, preset, merged);
+        const computed = computeCropGeometry(image, preset, merged);
         merged.cx = computed.cx;
         merged.cy = computed.cy;
       }
@@ -198,8 +213,8 @@ export function BrandingImageCropDialog({ file, onCancel, onApply }: BrandingIma
     setSaving(true);
     setError('');
     try {
-      const iconGeometry = computeGeometry(image, 'icon', crops.icon);
-      const ogGeometry = computeGeometry(image, 'og', crops.og);
+      const iconGeometry = computeCropGeometry(image, 'icon', crops.icon);
+      const ogGeometry = computeCropGeometry(image, 'og', crops.og);
       const [icon, ogImage] = await Promise.all([
         cropToBlob(image.element, 'icon', iconGeometry),
         cropToBlob(image.element, 'og', ogGeometry),

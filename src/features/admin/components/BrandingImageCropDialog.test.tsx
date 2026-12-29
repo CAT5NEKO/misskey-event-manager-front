@@ -87,6 +87,36 @@ describe('BrandingImageCropDialog', () => {
     expect(onCancel).toHaveBeenCalledTimes(2);
   });
 
+  it('traps focus inside the dialog and restores focus on unmount', async () => {
+    const trigger = document.createElement('button');
+    document.body.appendChild(trigger);
+    trigger.focus();
+    const { unmount } = render(
+      <BrandingImageCropDialog
+        file={new File(['x'], 'photo.png', { type: 'image/png' })}
+        onCancel={vi.fn()}
+        onApply={vi.fn()}
+      />,
+    );
+    await screen.findByText('ロゴ・アイコン（正方形）');
+    const dialog = screen.getByRole('dialog');
+    expect(document.activeElement).toBe(dialog);
+
+    const close = screen.getByRole('button', { name: '閉じる' });
+    const apply = screen.getByRole('button', { name: 'この範囲に決定' });
+    apply.focus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(document.activeElement).toBe(close);
+
+    close.focus();
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(apply);
+
+    unmount();
+    expect(document.activeElement).toBe(trigger);
+    trigger.remove();
+  });
+
   it('shows an error when the image cannot be loaded', async () => {
     class ErrorImage {
       onload: (() => void) | null = null;
