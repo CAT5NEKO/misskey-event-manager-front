@@ -329,7 +329,7 @@ export function BrandingSettingsSection() {
                 ref={fileInputRef}
                 type="file"
                 accept="image/png,image/jpeg"
-                className="sr-only"
+                className="hidden"
                 onChange={(e) => {
                   handleFileChange(e.target.files?.[0] ?? null);
                   e.target.value = '';

@@ -151,7 +151,11 @@ export function AccountSwitcher({ variant = 'sidebar' }: AccountSwitcherProps) {
                   </span>
                 </span>
                 {index === activeIndex && (
-                  <IconCheck size={16} className="shrink-0 text-ds-accent-text" aria-hidden="true" />
+                  <IconCheck
+                    size={16}
+                    className="shrink-0 text-ds-accent-text"
+                    aria-hidden="true"
+                  />
                 )}
               </button>
               {sessions.length > 1 && (

@@ -4,9 +4,11 @@ import App from './App';
 import './index.css';
 import { consumeLoginHintFromLocation } from '@features/auth/lib/loginHint';
 import { migrateKnownHostsFromSessions } from '@features/auth/lib/knownHosts';
+import { refreshBranding } from '@shared/hooks/useBranding';
 
 consumeLoginHintFromLocation();
 migrateKnownHostsFromSessions();
+void refreshBranding();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
