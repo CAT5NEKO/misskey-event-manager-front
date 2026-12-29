@@ -8,7 +8,9 @@ import { refreshBranding } from '@shared/hooks/useBranding';
 
 consumeLoginHintFromLocation();
 migrateKnownHostsFromSessions();
-void refreshBranding();
+if (!document.querySelector('meta[name="app-accent"]')) {
+  void refreshBranding();
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
