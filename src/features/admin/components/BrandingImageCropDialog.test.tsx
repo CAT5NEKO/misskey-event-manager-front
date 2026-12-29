@@ -59,7 +59,9 @@ describe('BrandingImageCropDialog', () => {
     expect(screen.getByText('200%')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('tab', { name: 'OGP（1200×630）' }));
-    expect(screen.getByText(/リンク共有時に表示される画像です/)).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'OGP（1200×630）' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'この範囲に決定' }));
     await waitFor(() => expect(onApply).toHaveBeenCalledTimes(1));

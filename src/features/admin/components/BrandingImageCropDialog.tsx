@@ -331,11 +331,6 @@ export function BrandingImageCropDialog({ file, onCancel, onApply }: BrandingIma
                 </div>
               </div>
 
-              <p className="text-xs text-ds-text-muted">
-                {preset === 'icon'
-                  ? '正方形に切り取られます。丸や角丸で表示されても欠けないよう、余白を入れると安全です。'
-                  : 'リンク共有時に表示される画像です。ドラッグと拡大で位置を調整してください。'}
-              </p>
               {error && <p className="text-xs text-ds-danger-text">{error}</p>}
             </div>
           )}

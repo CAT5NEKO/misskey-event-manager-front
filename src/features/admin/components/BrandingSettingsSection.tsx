@@ -295,17 +295,15 @@ export function BrandingSettingsSection() {
           </div>
 
           <div className="space-y-3 border-t-[0.5px] border-ds-border pt-4">
-            <div>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <p className="text-sm font-medium text-ds-text">ブランド画像</p>
-              <p className="mt-0.5 text-xs text-ds-text-muted">
-                1枚の画像からロゴ・favicon・通知アイコン用の正方形と、OGP用の横長画像を作成します。
-              </p>
+              <p className="text-xs text-ds-text-muted">1枚の画像から共通生成</p>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)]">
-              <div className="space-y-2">
-                <p className="text-xs text-ds-text-muted">ロゴ・アイコン</p>
-                <div className="flex aspect-square w-full max-w-[180px] items-center justify-center overflow-hidden rounded-ds-lg border-[0.5px] border-ds-border bg-ds-bg p-3">
+            <div className="grid gap-3 sm:grid-cols-[140px_minmax(0,1fr)]">
+              <div className="space-y-1.5">
+                <p className="text-xs text-ds-text-muted">ロゴ・favicon・通知アイコン</p>
+                <div className="flex aspect-square w-full max-w-[120px] items-center justify-center overflow-hidden rounded-ds-lg border-[0.5px] border-ds-border bg-ds-bg p-2.5 sm:max-w-[140px]">
                   <img
                     src={previewIconUrl}
                     alt="ロゴ・アイコンのプレビュー"
@@ -313,9 +311,9 @@ export function BrandingSettingsSection() {
                   />
                 </div>
               </div>
-              <div className="space-y-2">
-                <p className="text-xs text-ds-text-muted">OGP画像</p>
-                <div className="aspect-[1200/630] w-full max-w-[420px] overflow-hidden rounded-ds-lg border-[0.5px] border-ds-border bg-ds-bg">
+              <div className="space-y-1.5">
+                <p className="text-xs text-ds-text-muted">OGP</p>
+                <div className="aspect-[1200/630] w-full max-w-[320px] overflow-hidden rounded-ds-lg border-[0.5px] border-ds-border bg-ds-bg">
                   <img
                     src={previewOgUrl}
                     alt="OGP画像のプレビュー"
@@ -372,7 +370,7 @@ export function BrandingSettingsSection() {
             </div>
             {fileError && <p className="text-xs text-ds-danger-text">{fileError}</p>}
             <p className="text-xs text-ds-text-muted">
-              対応形式はPNG・JPEG、5MB以内です。保存後に切り取り位置を変更する場合は元画像を選択し直してください。
+              PNG・JPEG、5MB以内。切り取り直す場合は元画像を選択し直してください。
             </p>
           </div>
 
