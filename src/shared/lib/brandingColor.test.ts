@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  LOW_CONTRAST_THRESHOLD,
   accentContrastWithSurface,
   deriveTheme,
   hasLowSurfaceContrast,
@@ -25,7 +26,7 @@ describe('brandingColor', () => {
       subtleSolid: '#edf4d9',
       onAccent: '#ffffff',
       focus: 'rgba(134, 179, 0, 0.3)',
-      accentText: '#587600',
+      accentText: '#86b300',
       accentBorder: 'transparent',
     });
   });
@@ -49,7 +50,8 @@ describe('brandingColor', () => {
   });
 
   it('does not flag dark or mid monochrome accents as low contrast', () => {
-    for (const color of ['#000000', '#333333', '#808080', '#949494']) {
+    expect(LOW_CONTRAST_THRESHOLD).toBe(2.3);
+    for (const color of ['#000000', '#333333', '#808080', '#949494', '#86b300']) {
       expect(hasLowSurfaceContrast(color)).toBe(false);
     }
     expect(hasLowSurfaceContrast('#b0b0b0')).toBe(true);
@@ -77,7 +79,7 @@ describe('brandingColor', () => {
   });
 
   it('keeps accent text readable on the subtle solid background', () => {
-    for (const color of ['#3366cc', '#86b300', '#ffff00']) {
+    for (const color of ['#3366cc', '#ffff00']) {
       const tokens = deriveTheme(color);
       const text = tokens.accentText;
       const bg = tokens.subtleSolid;

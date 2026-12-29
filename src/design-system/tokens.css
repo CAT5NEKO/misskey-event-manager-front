@@ -9,7 +9,7 @@
   --ds-color-border-strong: rgba(0, 0, 0, 0.2);
   --ds-color-text: #676767;
   --ds-color-text-strong: #4f4f4f;
-  --ds-color-text-muted: #6b6b6b;
+  --ds-color-text-muted: #8a8a8a;
   --ds-color-text-inverse: #ffffff;
 
   --ds-color-accent: #86b300;
@@ -17,7 +17,7 @@
   --ds-color-accent-subtle: rgba(134, 179, 0, 0.15);
   --ds-color-accent-subtle-solid: #edf4d9;
   --ds-color-on-accent: #ffffff;
-  --ds-color-accent-text: #587600;
+  --ds-color-accent-text: #86b300;
   --ds-color-accent-border: transparent;
 
   --ds-color-danger: #ec4137;

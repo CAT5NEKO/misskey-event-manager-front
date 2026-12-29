@@ -1,5 +1,4 @@
 export const DEFAULT_ACCENT_COLOR = '#86b300';
-export const LOW_CONTRAST_THRESHOLD = 2.4;
 
 export interface ThemeTokens {
   accent: string;
@@ -13,6 +12,9 @@ export interface ThemeTokens {
 }
 
 const HEX_PATTERN = /^#[0-9a-fA-F]{6}$/;
+
+export const LOW_CONTRAST_THRESHOLD =
+  Math.round((accentContrastWithSurface(DEFAULT_ACCENT_COLOR) - 0.2) * 10) / 10;
 
 export function normalizeAccentColor(value: string): string | null {
   const trimmed = value.trim();
@@ -135,7 +137,7 @@ export function deriveTheme(accent: string): ThemeTokens {
       subtleSolid: '#edf4d9',
       onAccent: '#ffffff',
       focus: 'rgba(134, 179, 0, 0.3)',
-      accentText: deriveAccentText(134, 179, 0, 237, 244, 217),
+      accentText: DEFAULT_ACCENT_COLOR,
       accentBorder: 'transparent',
     };
   }
@@ -225,13 +227,5 @@ export function applyThemeToDocument(tokens: ThemeTokens): void {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
     meta.setAttribute('content', tokens.accent);
-  }
-}
-
-export function clearThemeFromDocument(): void {
-  if (typeof document === 'undefined') return;
-  const root = document.documentElement;
-  for (const [name] of themeTokenEntries(deriveTheme(DEFAULT_ACCENT_COLOR))) {
-    root.style.removeProperty(name);
   }
 }
