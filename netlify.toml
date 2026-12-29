@@ -14,6 +14,19 @@
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
     Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data: https:; font-src 'self'; connect-src 'self' https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 
+[[edge_functions]]
+  function = "ogp"
+  path = "/events/*"
+
+[[edge_functions]]
+  function = "document"
+  path = "/*"
+  excludedPath = ["/api/*", "/assets/*", "/branding/*", "/favicon.ico", "/manifest.json"]
+
+[[edge_functions]]
+  function = "branding"
+  path = ["/branding/*", "/favicon.ico", "/manifest.json"]
+
 [[redirects]]
   from = "/*"
   to = "/index.html"
