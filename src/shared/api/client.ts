@@ -21,6 +21,11 @@ export function eventOGPImageUrl(id: string, version?: string | number): string 
   return `${API_BASE}/api/ogp/events/${id}/image${suffix}`;
 }
 
+export function apiAssetUrl(path: string): string {
+  if (/^https?:\/\//.test(path)) return path;
+  return `${API_BASE}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
 export interface StoredSession {
   userId: string;
   jwt: string;

@@ -18,7 +18,8 @@ const baseClass =
   'inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus focus-visible:ring-offset-2 focus-visible:ring-offset-ds-bg disabled:cursor-not-allowed disabled:opacity-50';
 
 const variantClasses: Record<ButtonVariant, string> = {
-  primary: 'bg-ds-accent text-ds-on-accent hover:bg-ds-accent-hover',
+  primary:
+    'border-[0.5px] border-ds-accent-border bg-ds-accent text-ds-on-accent hover:bg-ds-accent-hover',
   secondary: 'border-[0.5px] border-ds-border bg-ds-surface text-ds-text hover:bg-ds-surface-hover',
   danger: 'bg-ds-danger text-ds-on-accent hover:bg-ds-danger-hover',
   'danger-ghost': 'bg-transparent text-ds-danger-text hover:bg-ds-danger-subtle',

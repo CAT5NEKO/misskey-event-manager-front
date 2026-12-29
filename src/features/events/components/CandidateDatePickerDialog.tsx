@@ -100,7 +100,7 @@ function CalendarPicker({
         <button
           type="button"
           onClick={() => setCursor({ year: todayDate.getFullYear(), month: todayDate.getMonth() })}
-          className="text-xs font-medium text-ds-accent hover:underline"
+          className="text-xs font-medium text-ds-accent-text hover:underline"
         >
           今月
         </button>
@@ -206,7 +206,7 @@ function RangePicker({
             <span>
               {formatCandidateDate(start)} 〜 {formatCandidateDate(end)}
             </span>
-            <span className="rounded-ds-full bg-ds-accent-subtle px-2 py-0.5 text-xs font-bold text-ds-accent">
+            <span className="rounded-ds-full bg-ds-accent-subtle px-2 py-0.5 text-xs font-bold text-ds-accent-text">
               +{added}日
             </span>
             {duplicateCount > 0 && (

@@ -42,7 +42,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
               cn(
                 'inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3.5 py-2.5 text-sm font-medium transition-colors',
                 isActive
-                  ? 'border-ds-accent text-ds-accent'
+                  ? 'border-ds-accent text-ds-accent-text'
                   : 'border-transparent text-ds-text-muted hover:text-ds-text',
               )
             }

@@ -648,7 +648,7 @@ export function EventDetailPage() {
                         target="_blank"
                         rel="noopener noreferrer nofollow"
                         referrerPolicy="no-referrer"
-                        className="mt-1 flex w-fit items-center gap-1 text-xs text-ds-accent hover:underline"
+                        className="mt-1 flex w-fit items-center gap-1 text-xs text-ds-accent-text hover:underline"
                       >
                         <IconMapPin size={14} aria-hidden="true" />
                         地図で開く
@@ -710,7 +710,7 @@ export function EventDetailPage() {
                   rel="noopener noreferrer nofollow"
                   referrerPolicy="no-referrer"
                   title={contactUrl}
-                  className="inline-flex max-w-full items-center gap-1 break-all text-ds-accent underline decoration-ds-border-strong underline-offset-2 hover:text-ds-text-strong"
+                  className="inline-flex max-w-full items-center gap-1 break-all text-ds-accent-text underline decoration-ds-border-strong underline-offset-2 hover:text-ds-text-strong"
                 >
                   <IconExternalLink size={14} className="shrink-0" aria-hidden="true" />
                   <span className="break-all">{contactHost}</span>

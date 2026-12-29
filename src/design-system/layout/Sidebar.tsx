@@ -33,14 +33,14 @@ function SidebarLink({ to, label, icon: Icon, end }: SidebarLinkProps) {
             size={18}
             className={cn(
               'relative w-8 shrink-0 max-[1279px]:w-auto',
-              isActive && 'text-ds-accent',
+              isActive && 'text-ds-accent-text',
             )}
             aria-hidden="true"
           />
           <span
             className={cn(
               'relative truncate text-[0.9em] max-[1279px]:hidden',
-              isActive && 'font-medium text-ds-accent',
+              isActive && 'font-medium text-ds-accent-text',
             )}
           >
             {label}

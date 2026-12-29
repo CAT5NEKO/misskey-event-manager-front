@@ -47,7 +47,7 @@ export function Tabs<T extends string>({
             className={cn(
               'inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-ds-full px-3 text-sm font-medium leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus disabled:cursor-not-allowed disabled:opacity-50',
               value === item.value
-                ? 'bg-ds-surface text-ds-accent'
+                ? 'bg-ds-surface text-ds-accent-text'
                 : 'text-ds-text-muted hover:text-ds-text',
             )}
           >
@@ -76,7 +76,7 @@ export function Tabs<T extends string>({
           className={cn(
             'inline-flex shrink-0 items-center gap-1.5 border-b-2 px-1 pb-2 pt-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus disabled:cursor-not-allowed disabled:opacity-50',
             value === item.value
-              ? 'border-ds-accent text-ds-accent'
+              ? 'border-ds-accent text-ds-accent-text'
               : 'border-transparent text-ds-text-muted hover:text-ds-text',
           )}
         >

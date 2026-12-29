@@ -22,6 +22,8 @@ export default {
         'accent-subtle': 'var(--ds-color-accent-subtle)',
         'accent-subtle-solid': 'var(--ds-color-accent-subtle-solid)',
         'on-accent': 'var(--ds-color-on-accent)',
+        'accent-text': 'var(--ds-color-accent-text)',
+        'accent-border': 'var(--ds-color-accent-border)',
         danger: 'var(--ds-color-danger)',
         'danger-hover': 'var(--ds-color-danger-hover)',
         'danger-subtle': 'var(--ds-color-danger-subtle)',

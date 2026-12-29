@@ -20,7 +20,7 @@ function MobileNavLink({ to, label, icon, end }: MobileNavLinkProps) {
           className={cn(
             'flex h-[42px] w-full max-w-[42px] items-center justify-center rounded-ds-full transition-colors',
             isActive
-              ? 'text-ds-accent'
+              ? 'text-ds-accent-text'
               : 'text-ds-text-muted group-hover:bg-ds-surface-hover group-hover:text-ds-text',
           )}
         >
