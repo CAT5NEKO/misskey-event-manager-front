@@ -25,7 +25,7 @@ describe('brandingColor', () => {
       subtleSolid: '#edf4d9',
       onAccent: '#ffffff',
       focus: 'rgba(134, 179, 0, 0.3)',
-      accentText: '#86b300',
+      accentText: '#587600',
       accentBorder: 'transparent',
     });
   });
@@ -73,6 +73,23 @@ describe('brandingColor', () => {
     for (const color of ['#ffff00', '#00ff00', '#ff0000', '#cccccc', '#777777', '#0000ff']) {
       const tokens = deriveTheme(color);
       expect(exactContrastWithWhite(tokens.accentText)).toBeGreaterThanOrEqual(4.49);
+    }
+  });
+
+  it('keeps accent text readable on the subtle solid background', () => {
+    for (const color of ['#3366cc', '#86b300', '#ffff00']) {
+      const tokens = deriveTheme(color);
+      const text = tokens.accentText;
+      const bg = tokens.subtleSolid;
+      const lum = (hex: string) => {
+        const channel = (start: number) => {
+          const c = parseInt(hex.slice(start, start + 2), 16) / 255;
+          return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        };
+        return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+      };
+      const ratio = (lum(bg) + 0.05) / (lum(text) + 0.05);
+      expect(ratio).toBeGreaterThanOrEqual(4.49);
     }
   });
 });

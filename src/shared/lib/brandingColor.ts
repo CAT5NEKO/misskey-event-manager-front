@@ -106,6 +106,15 @@ function contrastWithWhite(r: number, g: number, b: number): number {
   return 1.05 / (relativeLuminance(r, g, b) + 0.05);
 }
 
+function contrastWithLuminance(
+  r: number,
+  g: number,
+  b: number,
+  backgroundLuminance: number,
+): number {
+  return (backgroundLuminance + 0.05) / (relativeLuminance(r, g, b) + 0.05);
+}
+
 export function accentContrastWithSurface(accent: string): number {
   const normalized = normalizeAccentColor(accent) ?? DEFAULT_ACCENT_COLOR;
   const [r, g, b] = parseHex(normalized);
@@ -126,7 +135,7 @@ export function deriveTheme(accent: string): ThemeTokens {
       subtleSolid: '#edf4d9',
       onAccent: '#ffffff',
       focus: 'rgba(134, 179, 0, 0.3)',
-      accentText: DEFAULT_ACCENT_COLOR,
+      accentText: deriveAccentText(134, 179, 0, 237, 244, 217),
       accentBorder: 'transparent',
     };
   }
@@ -154,15 +163,6 @@ export function deriveTheme(accent: string): ThemeTokens {
     [focusR, focusG, focusB] = hslToRgb(h, s, focusL);
   }
 
-  let textR = r;
-  let textG = g;
-  let textB = b;
-  let textL = l;
-  while (contrastWithWhite(textR, textG, textB) < 4.5 && textL > 0) {
-    textL = clamp01(textL - 0.02);
-    [textR, textG, textB] = hslToRgb(h, s, textL);
-  }
-
   const accentBorder =
     contrastWithWhite(r, g, b) < LOW_CONTRAST_THRESHOLD ? 'rgba(0, 0, 0, 0.25)' : 'transparent';
 
@@ -173,9 +173,34 @@ export function deriveTheme(accent: string): ThemeTokens {
     subtleSolid: formatHex(solidR, solidG, solidB),
     onAccent,
     focus: `rgba(${focusR}, ${focusG}, ${focusB}, 0.3)`,
-    accentText: formatHex(textR, textG, textB),
+    accentText: deriveAccentText(r, g, b, solidR, solidG, solidB),
     accentBorder,
   };
+}
+
+function deriveAccentText(
+  r: number,
+  g: number,
+  b: number,
+  solidR: number,
+  solidG: number,
+  solidB: number,
+): string {
+  const [h, s, l] = rgbToHsl(r, g, b);
+  const solidLum = relativeLuminance(solidR, solidG, solidB);
+  let textR = r;
+  let textG = g;
+  let textB = b;
+  let textL = l;
+  while (
+    (contrastWithWhite(textR, textG, textB) < 4.5 ||
+      contrastWithLuminance(textR, textG, textB, solidLum) < 4.5) &&
+    textL > 0
+  ) {
+    textL = clamp01(textL - 0.02);
+    [textR, textG, textB] = hslToRgb(h, s, textL);
+  }
+  return formatHex(textR, textG, textB);
 }
 
 export function themeTokenEntries(tokens: ThemeTokens): [string, string][] {
