@@ -60,9 +60,11 @@ export function BrandingSettingsSection() {
   const lowContrast = isValidAccentColor(hexInput) && hasLowSurfaceContrast(accentColor);
 
   const previewIconUrl =
-    pending?.iconPreview ?? (removeImage ? apiAssetUrl('/branding/icon') : currentIconUrl);
+    pending?.iconPreview ??
+    (removeImage ? apiAssetUrl('/branding/icon?default=1') : currentIconUrl);
   const previewOgUrl =
-    pending?.ogPreview ?? (removeImage ? apiAssetUrl('/branding/og-image') : currentOgUrl);
+    pending?.ogPreview ??
+    (removeImage ? apiAssetUrl('/branding/og-image?default=1') : currentOgUrl);
   const showingUploadedPreview = Boolean(pending);
 
   useEffect(() => {
