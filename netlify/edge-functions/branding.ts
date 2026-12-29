@@ -1,4 +1,8 @@
-import type { Context } from '@netlify/edge-functions';
+import type { Config, Context } from '@netlify/edge-functions';
+
+export const config: Config = {
+  path: ['/branding/*', '/favicon.ico', '/manifest.json'],
+};
 
 export default async (req: Request, ctx: Context) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return undefined;

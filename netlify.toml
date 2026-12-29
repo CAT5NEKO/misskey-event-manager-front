@@ -23,10 +23,6 @@
   path = "/*"
   excludedPath = ["/api/*", "/assets/*", "/branding/*", "/favicon.ico", "/manifest.json"]
 
-[[edge_functions]]
-  function = "branding"
-  path = ["/branding/*", "/favicon.ico", "/manifest.json"]
-
 [[redirects]]
   from = "/*"
   to = "/index.html"
