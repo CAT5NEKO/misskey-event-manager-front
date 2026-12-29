@@ -21,6 +21,7 @@ export async function injectDocumentHead(
       headers: {
         'X-Forwarded-Proto': url.protocol.replace(':', ''),
         'X-Forwarded-Host': url.host,
+        'X-Forwarded-Uri': url.pathname + url.search,
         Accept: 'text/html',
       },
       signal: AbortSignal.timeout(2000),

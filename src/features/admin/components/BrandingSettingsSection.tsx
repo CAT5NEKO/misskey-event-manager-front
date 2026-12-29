@@ -300,9 +300,11 @@ export function BrandingSettingsSection() {
               <p className="text-xs text-ds-text-muted">1枚の画像から共通生成</p>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-[140px_minmax(0,1fr)]">
+            <div className="grid gap-3 sm:grid-cols-[200px_minmax(0,1fr)]">
               <div className="space-y-1.5">
-                <p className="text-xs text-ds-text-muted">ロゴ・favicon・通知アイコン</p>
+                <p className="whitespace-nowrap text-xs text-ds-text-muted">
+                  ロゴ・favicon・通知アイコン
+                </p>
                 <div className="flex aspect-square w-full max-w-[120px] items-center justify-center overflow-hidden rounded-ds-lg border-[0.5px] border-ds-border bg-ds-bg p-2.5 sm:max-w-[140px]">
                   <img
                     src={previewIconUrl}
