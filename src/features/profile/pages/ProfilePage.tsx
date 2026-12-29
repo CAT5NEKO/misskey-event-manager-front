@@ -206,7 +206,7 @@ export function ProfilePage() {
                 target="_blank"
                 rel="noopener noreferrer nofollow"
                 referrerPolicy="no-referrer"
-                className="mt-2 inline-flex items-center gap-1 break-all text-sm text-ds-accent underline decoration-ds-border-strong underline-offset-2 hover:text-ds-text-strong"
+                className="mt-2 inline-flex items-center gap-1 break-all text-sm text-ds-accent-text underline decoration-ds-border-strong underline-offset-2 hover:text-ds-text-strong"
               >
                 <IconExternalLink size={14} className="shrink-0" aria-hidden="true" />
                 <span>Misskeyプロフィールを開く</span>

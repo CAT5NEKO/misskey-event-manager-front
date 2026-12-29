@@ -216,7 +216,7 @@ export function LoginPage() {
         {hasExistingSession && !isAddAccount && (
           <p className="text-xs text-ds-text-muted text-center mt-2">
             別のアカウントを追加する場合は
-            <Link to="/login?add=1" className="text-ds-text underline hover:text-ds-accent">
+            <Link to="/login?add=1" className="text-ds-text underline hover:text-ds-accent-text">
               こちら
             </Link>
           </p>

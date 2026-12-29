@@ -651,7 +651,7 @@ export function CreateEditEventPage() {
                             'rounded-ds-full px-2 py-0.5 text-xs font-bold',
                             candidateDates.length > MAX_CANDIDATE_DATES
                               ? 'bg-ds-danger-subtle text-ds-danger-text'
-                              : 'bg-ds-accent-subtle text-ds-accent',
+                              : 'bg-ds-accent-subtle text-ds-accent-text',
                           )}
                         >
                           {candidateDates.length} / {MAX_CANDIDATE_DATES}

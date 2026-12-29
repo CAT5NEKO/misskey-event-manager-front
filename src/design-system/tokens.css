@@ -17,6 +17,8 @@
   --ds-color-accent-subtle: rgba(134, 179, 0, 0.15);
   --ds-color-accent-subtle-solid: #edf4d9;
   --ds-color-on-accent: #ffffff;
+  --ds-color-accent-text: #86b300;
+  --ds-color-accent-border: transparent;
 
   --ds-color-danger: #ec4137;
   --ds-color-danger-hover: #d6362d;
